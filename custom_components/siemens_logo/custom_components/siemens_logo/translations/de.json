@@ -1,0 +1,275 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Siemens LOGO! verbinden",
+        "description": "Die LOGO! muss im Netzwerk erreichbar sein und in LOGO!Soft Comfort eine **Server-Verbindung** (Ethernet) haben. Die Anleitung dazu steht in der README der Integration.\n\nDie TSAP-Werte sind „über Kreuz“: **Lokaler TSAP** = Home Assistant, **Remote-TSAP** = LOGO!. Die Standardwerte (03.00 / 02.00) stammen aus der Snap7-Dokumentation.",
+        "data": {
+          "name": "Name des Geräts",
+          "host": "IP-Adresse der LOGO!",
+          "port": "Port",
+          "model": "LOGO!-Modell",
+          "local_tsap": "Lokaler TSAP (Home Assistant)",
+          "remote_tsap": "Remote-TSAP (LOGO!)"
+        },
+        "data_description": {
+          "host": "z. B. 192.168.1.94 (im Tutorial-Video wird diese Adresse verwendet).",
+          "port": "Das S7-Protokoll nutzt Port 102.",
+          "model": "0BA8 = LOGO! 8 (alle Varianten 8.1 bis 8.4), 0BA7 = LOGO! 7. Das Modell bestimmt, welche Adressen hinter Namen wie Q1 oder AI1 stecken.",
+          "local_tsap": "Schreibweise 03.00 oder 0300 (4 Hex-Ziffern).",
+          "remote_tsap": "Schreibweise 02.00 oder 0200 (4 Hex-Ziffern)."
+        }
+      },
+      "reconfigure": {
+        "title": "Verbindung zur LOGO! ändern",
+        "description": "Hier kannst du IP-Adresse, Port, Modell oder die TSAP-Werte ändern. Die Verbindung wird vor dem Speichern getestet.",
+        "data": {
+          "name": "Name des Geräts",
+          "host": "IP-Adresse der LOGO!",
+          "port": "Port",
+          "model": "LOGO!-Modell",
+          "local_tsap": "Lokaler TSAP (Home Assistant)",
+          "remote_tsap": "Remote-TSAP (LOGO!)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zur LOGO!. Prüfe IP-Adresse, Port 102, die Server-Verbindung in LOGO!Soft Comfort und die TSAP-Werte (siehe README, Abschnitt Fehlersuche).",
+      "invalid_tsap": "Ungültiger TSAP. Erlaubt sind 4 Hex-Ziffern, z. B. 03.00 oder 0300.",
+      "unknown": "Unerwarteter Fehler. Details stehen im Home-Assistant-Protokoll."
+    },
+    "abort": {
+      "already_configured": "Diese LOGO! (gleiche IP und gleicher Port) ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Verbindungsdaten wurden geändert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "LOGO!-Werte verwalten",
+        "description": "Aktuell eingerichtet: **{count}** Werte.\n\nHier legst du fest, welche Eingänge, Ausgänge, Merker und Analogwerte in Home Assistant erscheinen. Mehrere Änderungen sind nacheinander möglich. **Erst mit „Speichern und beenden“ werden sie übernommen.**",
+        "menu_options": {
+          "add_entity": "Einzelnen Wert hinzufügen",
+          "add_range": "Mehrere Ein-/Ausgänge auf einmal hinzufügen",
+          "remove_entity": "Werte entfernen",
+          "settings": "Abfrage-Intervall ändern",
+          "finish": "Speichern und beenden",
+          "edit_entity": "Wert bearbeiten oder einzeln löschen"
+        }
+      },
+      "add_entity": {
+        "title": "Was möchtest du hinzufügen?",
+        "description": "Wähle die Art des Werts.",
+        "data": {
+          "kind": "Art"
+        }
+      },
+      "add_binary_sensor": {
+        "title": "Anzeige (Ein/Aus) hinzufügen",
+        "description": "Liest ein einzelnes Bit der LOGO! – z. B. einen Ausgang (Q1), Eingang (I1) oder Merker (M1). Nur lesen, wie eine Leuchtmelder-Anzeige im Tutorial.\n\n**Adresse:** LOGO!-Name (Q1, I3, M5) oder VM-Adresse (V1064.0).",
+        "data": {
+          "name": "Name",
+          "address": "Adresse"
+        },
+        "data_description": {
+          "address": "Beispiele: Q1 · I2 · M3 · V1064.0 · DBX1064.0"
+        }
+      },
+      "add_switch": {
+        "title": "Schalter hinzufügen",
+        "description": "Schaltet ein Bit der LOGO! ein und aus. Das entspricht den Tasten „Schalter an“ / „Schalter aus“ im Tutorial (Bit im VM-Speicher setzen/zurücksetzen).\n\n**Adresse:** das Bit, das du in LOGO!Soft einem **Netzwerkeingang** zugewiesen hast, z. B. V10.1.",
+        "data": {
+          "name": "Name",
+          "address": "Schreib-Adresse",
+          "state_address": "Rückmelde-Adresse (optional)"
+        },
+        "data_description": {
+          "address": "Beispiele: V10.1 · DBX10.1 · 10.1",
+          "state_address": "Leer lassen = der Schalter zeigt den Zustand seines eigenen Bits. Alternativ z. B. Q1, damit der Schalter den echten Ausgang anzeigt."
+        }
+      },
+      "add_button": {
+        "title": "Taster hinzufügen",
+        "description": "Setzt ein Bit nur kurz auf 1 und danach wieder auf 0 – wie der Taster im Tutorial („Set flag, momentary“).\n\n**Adresse:** das Bit, das du in LOGO!Soft einem Netzwerkeingang zugewiesen hast, z. B. V10.2.",
+        "data": {
+          "name": "Name",
+          "address": "Adresse",
+          "pulse_ms": "Dauer des Impulses"
+        },
+        "data_description": {
+          "address": "Beispiele: V10.2 · DBX10.2 · 10.2",
+          "pulse_ms": "So lange bleibt das Bit auf 1. Die LOGO! braucht einige Millisekunden pro Programmzyklus, 500 ms sind meist sicher."
+        }
+      },
+      "add_sensor": {
+        "title": "Zahlenwert anzeigen",
+        "description": "Liest einen Analogwert der LOGO! – z. B. Analogeingang (AI1) oder analogen Merker (AM1). Nur lesen.\n\n**Adresse:** LOGO!-Name (AI1, AM2) oder VM-Adresse (VW1032).",
+        "data": {
+          "name": "Name",
+          "address": "Adresse",
+          "unit": "Einheit (optional)",
+          "factor": "Faktor",
+          "signed": "Mit Vorzeichen (−32768 … 32767)"
+        },
+        "data_description": {
+          "address": "Beispiele: AI1 · AM2 · VW1032 · DBW1032",
+          "unit": "z. B. °C, V, %",
+          "factor": "Der gelesene Wert wird mit diesem Faktor multipliziert. Beispiel: Die LOGO! liefert 215 für 21,5 °C → Faktor 0,1.",
+          "signed": "Aus lassen entspricht „Unsigned (0–65535)“ im Tutorial."
+        }
+      },
+      "add_number": {
+        "title": "Zahleneingabe hinzufügen",
+        "description": "Schreibt einen Zahlenwert in die LOGO! (z. B. Sollwert) und zeigt ihn an – wie das Eingabefeld im Tutorial.\n\n**Adresse:** das Wort, das du in LOGO!Soft einem **analogen Netzwerkeingang** zugewiesen hast, z. B. VW20.",
+        "data": {
+          "name": "Name",
+          "address": "Adresse",
+          "unit": "Einheit (optional)",
+          "factor": "Faktor",
+          "signed": "Mit Vorzeichen (−32768 … 32767)",
+          "min": "Kleinster Wert",
+          "max": "Größter Wert",
+          "step": "Schrittweite"
+        },
+        "data_description": {
+          "address": "Beispiele: VW20 · DBW20 · NAI1",
+          "factor": "Eingegebener Wert ÷ Faktor wird in die LOGO! geschrieben. Faktor 0,1 und Eingabe 21,5 → 215.",
+          "min": "Grenzen gelten für den eingegebenen Wert (nach Faktor)."
+        }
+      },
+      "add_range": {
+        "title": "Mehrere Werte hinzufügen",
+        "description": "Legt auf einen Schlag z. B. Q1 bis Q4 als Anzeigen an (wie die vier Leuchtmelder im Tutorial). Bereits vorhandene werden übersprungen.",
+        "data": {
+          "group": "Bereich",
+          "first": "Von Nummer",
+          "last": "Bis Nummer"
+        }
+      },
+      "remove_entity": {
+        "title": "Werte entfernen",
+        "description": "Wähle die Werte, die entfernt werden sollen. Die zugehörigen Entitäten verschwinden nach „Speichern und beenden“.",
+        "data": {
+          "remove": "Zu entfernende Werte"
+        }
+      },
+      "settings": {
+        "title": "Abfrage-Intervall",
+        "description": "Wie oft Home Assistant die LOGO! ausliest. Kürzere Zeiten = schnellere Anzeige, aber mehr Netzwerklast. 2 Sekunden sind ein guter Wert.",
+        "data": {
+          "scan_interval": "Intervall"
+        }
+      },
+      "add_cover": {
+        "title": "Rollo hinzufügen",
+        "description": "Damit steuerst du ein Rollo mit **Auf**, **Stopp** und **Ab** und siehst die **Position in Prozent** (0 % = zu, 100 % = auf).\n\n**Das brauchst du (alles Adressen aus deinem LOGO!-Programm):**\n1. **Zähler-Adresse:** Dort hält die LOGO! die Position fest, z. B. die gefahrene Zeit von 0 bis 15 Sekunden (z. B. `VW1118`).\n2. **Auf-Taster** und **Ab-Taster:** je ein Netzwerkeingang, der in der LOGO! den Tastendruck auslöst (z. B. `V10.1` und `V10.2`).\n3. *Optional* ein **Stopp-Taster**. Ohne ihn stoppt Home Assistant, indem es die Taste der aktuellen Fahrtrichtung noch einmal drückt.\n4. *Optional* die **Ausgänge** für Auf und Ab (z. B. `Q1`, `Q2`). Damit weiß Home Assistant sicher, ob das Rollo gerade fährt.\n\nUnten trägst du ein, welchen **Zählerwert** das Rollo hat, wenn es **ganz zu** und **ganz auf** ist.",
+        "data": {
+          "name": "Name des Rollos",
+          "address": "Adresse des Zählers",
+          "up_address": "Auf-Taster (Netzwerkeingang)",
+          "down_address": "Ab-Taster (Netzwerkeingang)",
+          "stop_address": "Stopp-Taster (optional)",
+          "pos_closed": "Zählerwert bei ganz zu",
+          "pos_open": "Zählerwert bei ganz auf",
+          "pulse_ms": "Dauer des Tastendrucks",
+          "up_output": "Ausgang „fährt auf“ (optional)",
+          "down_output": "Ausgang „fährt zu“ (optional)"
+        },
+        "data_description": {
+          "address": "Wo die LOGO! die Position speichert. Beispiele: VW1118 · AM1 · VW3. Die Adresse findest du in HMI Droid am Zähler-Element oder in LOGO!Soft.",
+          "up_address": "Beispiele: V10.1 · DBX10.1 · 10.1",
+          "down_address": "Beispiele: V10.2 · DBX10.2 · 10.2",
+          "stop_address": "Leer lassen, wenn dein Programm keinen eigenen Stopp-Eingang hat.",
+          "pos_closed": "Beispiel: 0. Zählt dein Zähler beim Schließen hoch, trage hier den größeren Wert ein und unten den kleineren.",
+          "pos_open": "Beispiel: 15 (wenn der Zähler in Sekunden zählt). Zählt er in Zehntelsekunden, trage 150 ein.",
+          "pulse_ms": "So lange bleibt der Netzwerkeingang auf 1. 500 ms sind meist sicher.",
+          "up_output": "Beispiele: Q1 · V1064.0. Verbessert die Anzeige „fährt auf / fährt zu“.",
+          "down_output": "Beispiele: Q2 · V1064.1."
+        }
+      },
+      "edit_entity": {
+        "title": "Welchen Wert ändern oder löschen?",
+        "description": "Wähle den Wert. Im nächsten Schritt kannst du ihn ändern oder löschen.",
+        "data": {
+          "entity": "Wert"
+        }
+      },
+      "edit_form": {
+        "title": "„{name}“ bearbeiten",
+        "description": "Ändere die Felder und wähle danach **Absenden**. Oder setze unten das Häkchen **Diesen Wert löschen**. Fertig ist es erst nach **Speichern und beenden** im Menü.",
+        "data": {
+          "name": "Name des Rollos",
+          "address": "Adresse des Zählers",
+          "state_address": "Rückmelde-Adresse (optional)",
+          "pulse_ms": "Dauer des Tastendrucks",
+          "unit": "Einheit (optional)",
+          "factor": "Faktor",
+          "signed": "Mit Vorzeichen (−32768 … 32767)",
+          "min": "Kleinster Wert",
+          "max": "Größter Wert",
+          "step": "Schrittweite",
+          "up_address": "Auf-Taster (Netzwerkeingang)",
+          "down_address": "Ab-Taster (Netzwerkeingang)",
+          "stop_address": "Stopp-Taster (optional)",
+          "pos_closed": "Zählerwert bei ganz zu",
+          "pos_open": "Zählerwert bei ganz auf",
+          "up_output": "Ausgang „fährt auf“ (optional)",
+          "down_output": "Ausgang „fährt zu“ (optional)",
+          "delete": "Diesen Wert löschen"
+        },
+        "data_description": {
+          "address": "Wo die LOGO! die Position speichert. Beispiele: VW1118 · AM1 · VW3. Die Adresse findest du in HMI Droid am Zähler-Element oder in LOGO!Soft.",
+          "state_address": "Leer lassen = der Schalter zeigt den Zustand seines eigenen Bits. Alternativ z. B. Q1, damit der Schalter den echten Ausgang anzeigt.",
+          "pulse_ms": "So lange bleibt der Netzwerkeingang auf 1. 500 ms sind meist sicher.",
+          "unit": "z. B. °C, V, %",
+          "factor": "Eingegebener Wert ÷ Faktor wird in die LOGO! geschrieben. Faktor 0,1 und Eingabe 21,5 → 215.",
+          "signed": "Aus lassen entspricht „Unsigned (0–65535)“ im Tutorial.",
+          "min": "Grenzen gelten für den eingegebenen Wert (nach Faktor).",
+          "up_address": "Beispiele: V10.1 · DBX10.1 · 10.1",
+          "down_address": "Beispiele: V10.2 · DBX10.2 · 10.2",
+          "stop_address": "Leer lassen, wenn dein Programm keinen eigenen Stopp-Eingang hat.",
+          "pos_closed": "Beispiel: 0. Zählt dein Zähler beim Schließen hoch, trage hier den größeren Wert ein und unten den kleineren.",
+          "pos_open": "Beispiel: 15 (wenn der Zähler in Sekunden zählt). Zählt er in Zehntelsekunden, trage 150 ein.",
+          "up_output": "Beispiele: Q1 · V1064.0. Verbessert die Anzeige „fährt auf / fährt zu“.",
+          "down_output": "Beispiele: Q2 · V1064.1."
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Adresse nicht erkannt. Beispiele: Q1, AI1, V10.1, VW20, DBX10.1",
+      "unknown_name": "Diesen Namen gibt es bei diesem LOGO!-Modell nicht (z. B. NI/NQ nur bei der LOGO! 8). Verwende alternativ die VM-Adresse.",
+      "bit_required": "Hier wird ein einzelnes Bit benötigt, z. B. Q1, M3 oder V10.1.",
+      "analog_required": "Hier wird ein Zahlenwert benötigt, z. B. AI1, AM2 oder VW20.",
+      "name_required": "Bitte einen Namen eingeben.",
+      "invalid_factor": "Der Faktor darf nicht 0 sein.",
+      "invalid_range": "Ungültiger Bereich: Der kleinste Wert muss kleiner als der größte sein und die Schrittweite größer als 0.",
+      "range_invalid": "Ungültiger Bereich: „Von“ muss kleiner oder gleich „Bis“ sein und innerhalb der Anzahl dieses Bereichs liegen.",
+      "positions_equal": "Die beiden Zählerwerte (ganz zu und ganz auf) dürfen nicht gleich sein."
+    },
+    "abort": {
+      "no_entities": "Es sind noch keine Werte eingerichtet, die entfernt werden könnten."
+    }
+  },
+  "selector": {
+    "entity_kind": {
+      "options": {
+        "binary_sensor": "Anzeige Ein/Aus (Bit lesen) – z. B. Ausgang Q1",
+        "switch": "Schalter (Bit ein/aus schreiben)",
+        "button": "Taster (kurzer Impuls)",
+        "sensor": "Zahlenwert anzeigen (Analogwert lesen)",
+        "number": "Zahleneingabe (Analogwert schreiben)",
+        "cover": "Rollo (Auf, Stopp, Ab mit Positionsanzeige)"
+      }
+    },
+    "range_group": {
+      "options": {
+        "Q": "Q – Ausgänge (Anzeigen)",
+        "I": "I – Eingänge (Anzeigen)",
+        "M": "M – Merker (Anzeigen)",
+        "AI": "AI – Analogeingänge (Zahlenwerte)",
+        "AQ": "AQ – Analogausgänge (Zahlenwerte)",
+        "AM": "AM – Analoge Merker (Zahlenwerte)"
+      }
+    }
+  }
+}
