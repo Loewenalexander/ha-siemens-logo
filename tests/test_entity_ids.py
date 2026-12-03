@@ -32,6 +32,8 @@ async def test_dashboard_entities_exist(hass, logo_memory):
                 _conf(12, "sensor", "Analogeingang", "VW1032", factor=1.0, signed=True, unit=""),
                 _conf(13, "number", "Sollwert", "VW3", factor=1.0, signed=True, unit="",
                       min=0, max=1000, step=1),
+                _conf(14, "cover", "Rollo", "VW1118", up_address="V10.1", down_address="V10.2",
+                      pos_closed=0, pos_open=15, pulse_ms=500, signed=True),
             ],
         },
     )

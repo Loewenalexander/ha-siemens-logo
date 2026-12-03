@@ -32,12 +32,14 @@ KIND_SWITCH = "switch"
 KIND_BUTTON = "button"
 KIND_SENSOR = "sensor"
 KIND_NUMBER = "number"
+KIND_COVER = "cover"
 ENTITY_KINDS = [
     KIND_BINARY_SENSOR,
     KIND_SWITCH,
     KIND_BUTTON,
     KIND_SENSOR,
     KIND_NUMBER,
+    KIND_COVER,
 ]
 
 # Schlüssel in der Entitäts-Konfiguration
@@ -54,3 +56,14 @@ CONF_MAX = "max"
 CONF_STEP = "step"
 CONF_PULSE_MS = "pulse_ms"
 CONF_LABEL = "label"
+
+# Rollo (cover)
+CONF_UP = "up_address"
+CONF_DOWN = "down_address"
+CONF_STOP = "stop_address"
+CONF_UP_OUT = "up_output"
+CONF_DOWN_OUT = "down_output"
+CONF_POS_CLOSED = "pos_closed"
+CONF_POS_OPEN = "pos_open"
+DEFAULT_POS_CLOSED = 0
+DEFAULT_POS_OPEN = 15

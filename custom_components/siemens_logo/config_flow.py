@@ -35,6 +35,8 @@ from .const import (
     CONF_ADDRESS,
     CONF_ENTITIES,
     CONF_FACTOR,
+    CONF_DOWN,
+    CONF_DOWN_OUT,
     CONF_ID,
     CONF_KIND,
     CONF_LABEL,
@@ -43,16 +45,23 @@ from .const import (
     CONF_MIN,
     CONF_MODEL,
     CONF_NAME,
+    CONF_POS_CLOSED,
+    CONF_POS_OPEN,
     CONF_PULSE_MS,
     CONF_REMOTE_TSAP,
     CONF_SCAN_INTERVAL,
     CONF_SIGNED,
     CONF_STATE_ADDRESS,
     CONF_STEP,
+    CONF_STOP,
     CONF_UNIT,
+    CONF_UP,
+    CONF_UP_OUT,
     DEFAULT_LOCAL_TSAP,
     DEFAULT_MODEL,
     DEFAULT_NAME,
+    DEFAULT_POS_CLOSED,
+    DEFAULT_POS_OPEN,
     DEFAULT_PORT,
     DEFAULT_PULSE_MS,
     DEFAULT_REMOTE_TSAP,
@@ -61,6 +70,7 @@ from .const import (
     ENTITY_KINDS,
     KIND_BINARY_SENSOR,
     KIND_BUTTON,
+    KIND_COVER,
     KIND_NUMBER,
     KIND_SENSOR,
     KIND_SWITCH,
@@ -218,6 +228,21 @@ def _kind_schema(kind: str) -> vol.Schema:
         fields[vol.Optional(CONF_PULSE_MS, default=DEFAULT_PULSE_MS)] = _number_selector(
             50, 10000, 50, "ms"
         )
+    elif kind == KIND_COVER:
+        fields[vol.Required(CONF_UP)] = _text_selector()
+        fields[vol.Optional(CONF_DOWN)] = _text_selector()
+        fields[vol.Optional(CONF_STOP)] = _text_selector()
+        fields[vol.Optional(CONF_POS_CLOSED, default=DEFAULT_POS_CLOSED)] = _number_selector(
+            -1000000, 1000000, "any"
+        )
+        fields[vol.Optional(CONF_POS_OPEN, default=DEFAULT_POS_OPEN)] = _number_selector(
+            -1000000, 1000000, "any"
+        )
+        fields[vol.Optional(CONF_PULSE_MS, default=DEFAULT_PULSE_MS)] = _number_selector(
+            50, 10000, 50, "ms"
+        )
+        fields[vol.Optional(CONF_UP_OUT)] = _text_selector()
+        fields[vol.Optional(CONF_DOWN_OUT)] = _text_selector()
     elif kind in (KIND_SENSOR, KIND_NUMBER):
         fields[vol.Optional(CONF_UNIT)] = _text_selector()
         fields[vol.Optional(CONF_FACTOR, default=1.0)] = _number_selector(-1000000, 1000000, "any")
@@ -237,6 +262,7 @@ class LogoOptionsFlow(OptionsFlow):
     def __init__(self) -> None:
         self._options: dict[str, Any] | None = None
         self._kind: str | None = None
+        self._edit_id: str | None = None
 
     # -- Hilfen --------------------------------------------------------
     def _opts(self) -> dict[str, Any]:
@@ -264,7 +290,7 @@ class LogoOptionsFlow(OptionsFlow):
         opts = self._opts()
         return self.async_show_menu(
             step_id="init",
-            menu_options=["add_entity", "add_range", "remove_entity", "settings", "finish"],
+            menu_options=["add_entity", "add_range", "edit_entity", "remove_entity", "settings", "finish"],
             description_placeholders={"count": str(len(opts[CONF_ENTITIES]))},
         )
 
@@ -320,6 +346,8 @@ class LogoOptionsFlow(OptionsFlow):
 
         if kind in (KIND_BINARY_SENSOR, KIND_SWITCH, KIND_BUTTON):
             address = self._parse(CONF_ADDRESS, text, {BIT})
+        elif kind == KIND_COVER:
+            address = self._parse(CONF_ADDRESS, text, {BYTE, WORD})
         elif kind == KIND_SENSOR:
             address = self._parse(CONF_ADDRESS, text, {BYTE, WORD, DWORD})
         else:  # KIND_NUMBER
@@ -332,6 +360,22 @@ class LogoOptionsFlow(OptionsFlow):
 
         if kind == KIND_BUTTON:
             conf[CONF_PULSE_MS] = int(data.get(CONF_PULSE_MS, DEFAULT_PULSE_MS))
+
+        if kind == KIND_COVER:
+            conf[CONF_UP] = self._parse(CONF_UP, str(data[CONF_UP]).strip(), {BIT}).key
+            if down_text := str(data.get(CONF_DOWN) or "").strip():
+                conf[CONF_DOWN] = self._parse(CONF_DOWN, down_text, {BIT}).key
+            for field in (CONF_STOP, CONF_UP_OUT, CONF_DOWN_OUT):
+                if value := str(data.get(field) or "").strip():
+                    conf[field] = self._parse(field, value, {BIT}).key
+            closed = float(data.get(CONF_POS_CLOSED, DEFAULT_POS_CLOSED))
+            opened = float(data.get(CONF_POS_OPEN, DEFAULT_POS_OPEN))
+            if closed == opened:
+                raise _FieldError(CONF_POS_OPEN, "positions_equal")
+            conf[CONF_POS_CLOSED] = closed
+            conf[CONF_POS_OPEN] = opened
+            conf[CONF_PULSE_MS] = int(data.get(CONF_PULSE_MS, DEFAULT_PULSE_MS))
+            conf[CONF_SIGNED] = True
 
         if kind in (KIND_SENSOR, KIND_NUMBER):
             factor = float(data.get(CONF_FACTOR, 1.0))
@@ -367,6 +411,9 @@ class LogoOptionsFlow(OptionsFlow):
 
     async def async_step_add_number(self, user_input=None) -> ConfigFlowResult:
         return await self._kind_step(KIND_NUMBER, user_input)
+
+    async def async_step_add_cover(self, user_input=None) -> ConfigFlowResult:
+        return await self._kind_step(KIND_COVER, user_input)
 
     # -- Schnellanlage: mehrere Ein-/Ausgänge auf einmal ---------------
     async def async_step_add_range(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -420,6 +467,83 @@ class LogoOptionsFlow(OptionsFlow):
             step_id="add_range",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
             errors=errors,
+        )
+
+    # -- Bearbeiten / einzeln löschen ----------------------------------
+    @staticmethod
+    def _entity_label(e: dict[str, Any]) -> str:
+        return f"{e[CONF_NAME]} ({e.get(CONF_LABEL) or e[CONF_ADDRESS]}, {e[CONF_KIND]})"
+
+    async def async_step_edit_entity(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Schritt 1: den Wert auswählen, der geändert oder gelöscht werden soll."""
+        entities = self._opts()[CONF_ENTITIES]
+        if not entities:
+            return self.async_abort(reason="no_entities")
+        if user_input is not None:
+            self._edit_id = user_input["entity"]
+            return await self.async_step_edit_form()
+        options = [
+            selector.SelectOptionDict(value=e[CONF_ID], label=self._entity_label(e))
+            for e in entities
+        ]
+        return self.async_show_form(
+            step_id="edit_entity",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("entity"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=options, mode=selector.SelectSelectorMode.LIST
+                        )
+                    )
+                }
+            ),
+        )
+
+    @staticmethod
+    def _prefill(conf: dict[str, Any]) -> dict[str, Any]:
+        """Gespeicherte Werte als Vorgabe für das Formular."""
+        values = {k: v for k, v in conf.items() if k not in (CONF_ID, CONF_KIND, CONF_LABEL)}
+        values[CONF_ADDRESS] = conf.get(CONF_LABEL) or conf[CONF_ADDRESS]
+        return values
+
+    async def async_step_edit_form(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Schritt 2: Felder ändern oder „Diesen Wert löschen“ ankreuzen."""
+        entities = self._opts()[CONF_ENTITIES]
+        index = next((i for i, e in enumerate(entities) if e[CONF_ID] == self._edit_id), None)
+        if index is None:
+            return await self.async_step_init()
+        old = entities[index]
+        kind = old[CONF_KIND]
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("delete"):
+                del entities[index]
+                return await self.async_step_init()
+            try:
+                conf = self._build_conf(kind, user_input)
+            except _FieldError as err:
+                errors[err.field] = err.code
+            else:
+                conf[CONF_ID] = old[CONF_ID]  # gleiche ID = gleiche Entität bleibt erhalten
+                entities[index] = conf
+                return await self.async_step_init()
+
+        schema = _kind_schema(kind).extend(
+            {vol.Optional("delete", default=False): selector.BooleanSelector()}
+        )
+        schema = self.add_suggested_values_to_schema(
+            schema, user_input if user_input is not None else self._prefill(old)
+        )
+        return self.async_show_form(
+            step_id="edit_form",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={"name": old[CONF_NAME]},
         )
 
     # -- Entfernen -----------------------------------------------------

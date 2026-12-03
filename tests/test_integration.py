@@ -1,5 +1,7 @@
 """Ende-zu-Ende-Test gegen eine simulierte LOGO! (snap7-Server)."""
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.helpers import entity_registry as er
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.data_entry_flow import FlowResultType
 
@@ -192,3 +194,44 @@ async def test_duplicate_aborts(hass, logo_memory):
     result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def test_edit_and_delete_single(hass, logo_memory):
+    """Einen Wert ändern (ID bleibt) und einen einzeln löschen; die anderen bleiben."""
+    entry = MockConfigEntry(domain=DOMAIN, data=dict(USER_INPUT),
+        options={"scan_interval": 1, "entities": [
+            {"id": "aaaa1111", "kind": "binary_sensor", "name": "Eins", "address": "V1064.0", "label": "Q1"},
+            {"id": "bbbb2222", "kind": "binary_sensor", "name": "Zwei", "address": "V1064.1", "label": "Q2"},
+            {"id": "cccc3333", "kind": "binary_sensor", "name": "Drei", "address": "V1064.2", "label": "Q3"},
+        ]}, unique_id=f"127.0.0.1:{PORT}")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await _menu(hass, result["flow_id"], "edit_entity")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"entity": "bbbb2222"})
+    assert result["step_id"] == "edit_form"
+    # Ändern: neuer Name, andere Adresse -> gleiche ID
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Zwei neu", "address": "Q4", "delete": False})
+    assert result["type"] == "menu"
+    # Falsche Adresse -> Fehler, Formular bleibt
+    result = await _menu(hass, result["flow_id"], "edit_entity")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"entity": "cccc3333"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Drei", "address": "ZZ9", "delete": False})
+    assert result["errors"]
+    # Einzeln löschen
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"name": "Drei", "address": "Q3", "delete": True})
+    result = await _menu(hass, result["flow_id"], "finish")
+    await hass.async_block_till_done()
+
+    ents = {e["id"]: e for e in entry.options["entities"]}
+    assert set(ents) == {"aaaa1111", "bbbb2222"}
+    # Restbestand muss auch aus der Entitätenliste verschwunden sein
+    registry = er.async_get(hass)
+    uids = {r.unique_id for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert uids == {f"{entry.entry_id}_aaaa1111", f"{entry.entry_id}_bbbb2222"}
+    assert ents["bbbb2222"]["name"] == "Zwei neu" and ents["bbbb2222"]["address"] == "V1064.3"

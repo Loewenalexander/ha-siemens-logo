@@ -52,7 +52,8 @@
           "add_range": "Add several inputs/outputs at once",
           "remove_entity": "Remove values",
           "settings": "Change polling interval",
-          "finish": "Save and finish"
+          "finish": "Save and finish",
+          "edit_entity": "Edit or delete a single value"
         }
       },
       "add_entity": {
@@ -155,6 +156,78 @@
         "data": {
           "scan_interval": "Interval"
         }
+      },
+      "add_cover": {
+        "title": "Add shutter",
+        "description": "Controls a shutter with **open**, **stop** and **close** and shows the **position in percent** (0 % = closed, 100 % = open).\n\n**You need (all addresses from your LOGO! program):**\n1. **Counter address:** where the LOGO! keeps the position, e.g. travelled time 0 to 15 seconds (e.g. `VW1118`).\n2. **Up button** and **down button:** one network input each that triggers the button press in the LOGO! (e.g. `V10.1` and `V10.2`).\n3. *Optional* a **stop button**. Without it, Home Assistant stops by pressing the button of the current direction again.\n4. *Optional* the **outputs** for up and down (e.g. `Q1`, `Q2`) so Home Assistant knows for sure whether the shutter is moving.\n\nBelow, enter the **counter value** at **fully closed** and **fully open**.\n\n**Only one button** (sequence down → stop → up → stop)? Fill in only the button field and leave the down button empty.",
+        "data": {
+          "name": "Shutter name",
+          "address": "Counter address",
+          "up_address": "Button (with two buttons: Up button)",
+          "down_address": "Down button (leave empty if there is only one button)",
+          "stop_address": "Stop button (optional)",
+          "pos_closed": "Counter value when fully closed",
+          "pos_open": "Counter value when fully open",
+          "pulse_ms": "Button press length",
+          "up_output": "Output \"moving up\" (optional)",
+          "down_output": "Output \"moving down\" (optional)"
+        },
+        "data_description": {
+          "address": "Where the LOGO! stores the position. Examples: VW1118 · AM1 · VW3.",
+          "up_address": "Network input that triggers the button press in the LOGO!. Examples: V10.1 · DBX10.1 · 10.1. If the shutter has only ONE button, enter it here.",
+          "down_address": "Only fill in if the shutter has its own down button. Otherwise leave empty (single-button mode).",
+          "stop_address": "Leave empty if your program has no separate stop input.",
+          "pos_closed": "Example: 0. If your counter counts up while closing, enter the larger value here and the smaller one below.",
+          "pos_open": "Example: 15 (counter in seconds). If it counts in tenths of a second, enter 150.",
+          "pulse_ms": "How long the network input stays at 1. 500 ms is usually safe.",
+          "up_output": "Examples: Q1 · V1064.0. Improves the moving-up/moving-down display.",
+          "down_output": "Examples: Q2 · V1064.1."
+        }
+      },
+      "edit_entity": {
+        "title": "Which value do you want to change or delete?",
+        "description": "Pick the value. You can edit or delete it in the next step.",
+        "data": {
+          "entity": "Value"
+        }
+      },
+      "edit_form": {
+        "title": "Edit “{name}”",
+        "description": "Change the fields and press **Submit**. Or tick **Delete this value** below. Changes only apply after **Save and finish** in the menu.",
+        "data": {
+          "name": "Shutter name",
+          "address": "Counter address",
+          "state_address": "Feedback address (optional)",
+          "pulse_ms": "Button press length",
+          "unit": "Unit (optional)",
+          "factor": "Factor",
+          "signed": "Signed (−32768 … 32767)",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Step",
+          "up_address": "Button (with two buttons: Up button)",
+          "down_address": "Down button (leave empty if there is only one button)",
+          "stop_address": "Stop button (optional)",
+          "pos_closed": "Counter value when fully closed",
+          "pos_open": "Counter value when fully open",
+          "up_output": "Output \"moving up\" (optional)",
+          "down_output": "Output \"moving down\" (optional)",
+          "delete": "Delete this value"
+        },
+        "data_description": {
+          "address": "Where the LOGO! stores the position. Examples: VW1118 · AM1 · VW3.",
+          "state_address": "Empty = the switch shows the state of its own bit. Alternatively e.g. Q1 to show the real output.",
+          "pulse_ms": "How long the network input stays at 1. 500 ms is usually safe.",
+          "unit": "e.g. °C, V, %",
+          "factor": "Entered value ÷ factor is written to the LOGO!. Factor 0.1 and input 21.5 → 215.",
+          "up_address": "Network input that triggers the button press in the LOGO!. Examples: V10.1 · DBX10.1 · 10.1. If the shutter has only ONE button, enter it here.",
+          "down_address": "Only fill in if the shutter has its own down button. Otherwise leave empty (single-button mode).",
+          "stop_address": "Leave empty if your program has no separate stop input.",
+          "pos_closed": "Example: 0. If your counter counts up while closing, enter the larger value here and the smaller one below.",
+          "pos_open": "Example: 15 (counter in seconds). If it counts in tenths of a second, enter 150.",
+          "up_output": "Examples: Q1 · V1064.0. Improves the moving-up/moving-down display.",
+          "down_output": "Examples: Q2 · V1064.1."
+        }
       }
     },
     "error": {
@@ -165,7 +238,8 @@
       "name_required": "Please enter a name.",
       "invalid_factor": "The factor must not be 0.",
       "invalid_range": "Invalid range: minimum must be smaller than maximum and step greater than 0.",
-      "range_invalid": "Invalid range: \"From\" must be less than or equal to \"To\" and within the count of this area."
+      "range_invalid": "Invalid range: \"From\" must be less than or equal to \"To\" and within the count of this area.",
+      "positions_equal": "The two counter values (fully closed and fully open) must not be equal."
     },
     "abort": {
       "no_entities": "No values are set up yet that could be removed."
@@ -178,7 +252,8 @@
         "switch": "Switch (write a bit on/off)",
         "button": "Button (short pulse)",
         "sensor": "Show number value (read analog)",
-        "number": "Number input (write analog)"
+        "number": "Number input (write analog)",
+        "cover": "Shutter (open, stop, close with position display)"
       }
     },
     "range_group": {

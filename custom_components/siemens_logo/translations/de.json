@@ -13,7 +13,7 @@
           "remote_tsap": "Remote-TSAP (LOGO!)"
         },
         "data_description": {
-          "host": "z. B. 192.168.1.94 (im Tutorial-Video wird diese Adresse verwendet).",
+          "host": "z. B. 192.168.1.94.",
           "port": "Das S7-Protokoll nutzt Port 102.",
           "model": "0BA8 = LOGO! 8 (alle Varianten 8.1 bis 8.4), 0BA7 = LOGO! 7. Das Modell bestimmt, welche Adressen hinter Namen wie Q1 oder AI1 stecken.",
           "local_tsap": "Schreibweise 03.00 oder 0300 (4 Hex-Ziffern).",
@@ -53,7 +53,8 @@
           "add_range": "Mehrere Ein-/Ausgänge auf einmal hinzufügen",
           "remove_entity": "Werte entfernen",
           "settings": "Abfrage-Intervall ändern",
-          "finish": "Speichern und beenden"
+          "finish": "Speichern und beenden",
+          "edit_entity": "Wert bearbeiten oder einzeln löschen"
         }
       },
       "add_entity": {
@@ -65,7 +66,7 @@
       },
       "add_binary_sensor": {
         "title": "Anzeige (Ein/Aus) hinzufügen",
-        "description": "Liest ein einzelnes Bit der LOGO! – z. B. einen Ausgang (Q1), Eingang (I1) oder Merker (M1). Nur lesen, wie eine Leuchtmelder-Anzeige im Tutorial.\n\n**Adresse:** LOGO!-Name (Q1, I3, M5) oder VM-Adresse (V1064.0).",
+        "description": "Liest ein einzelnes Bit der LOGO! – z. B. einen Ausgang (Q1), Eingang (I1) oder Merker (M1). Nur lesen, wie eine Leuchtmelder-Anzeige.\n\n**Adresse:** LOGO!-Name (Q1, I3, M5) oder VM-Adresse (V1064.0).",
         "data": {
           "name": "Name",
           "address": "Adresse"
@@ -76,7 +77,7 @@
       },
       "add_switch": {
         "title": "Schalter hinzufügen",
-        "description": "Schaltet ein Bit der LOGO! ein und aus. Das entspricht den Tasten „Schalter an“ / „Schalter aus“ im Tutorial (Bit im VM-Speicher setzen/zurücksetzen).\n\n**Adresse:** das Bit, das du in LOGO!Soft einem **Netzwerkeingang** zugewiesen hast, z. B. V10.1.",
+        "description": "Schaltet ein Bit der LOGO! ein und aus. Das Bit im VM-Speicher wird gesetzt bzw. zurückgesetzt.\n\n**Adresse:** das Bit, das du in LOGO!Soft einem **Netzwerkeingang** zugewiesen hast, z. B. V10.1.",
         "data": {
           "name": "Name",
           "address": "Schreib-Adresse",
@@ -89,7 +90,7 @@
       },
       "add_button": {
         "title": "Taster hinzufügen",
-        "description": "Setzt ein Bit nur kurz auf 1 und danach wieder auf 0 – wie der Taster im Tutorial („Set flag, momentary“).\n\n**Adresse:** das Bit, das du in LOGO!Soft einem Netzwerkeingang zugewiesen hast, z. B. V10.2.",
+        "description": "Setzt ein Bit nur kurz auf 1 und danach wieder auf 0 – wie ein Taster.\n\n**Adresse:** das Bit, das du in LOGO!Soft einem Netzwerkeingang zugewiesen hast, z. B. V10.2.",
         "data": {
           "name": "Name",
           "address": "Adresse",
@@ -114,12 +115,12 @@
           "address": "Beispiele: AI1 · AM2 · VW1032 · DBW1032",
           "unit": "z. B. °C, V, %",
           "factor": "Der gelesene Wert wird mit diesem Faktor multipliziert. Beispiel: Die LOGO! liefert 215 für 21,5 °C → Faktor 0,1.",
-          "signed": "Aus lassen entspricht „Unsigned (0–65535)“ im Tutorial."
+          "signed": "Aus lassen entspricht „Unsigned“ (0–65535)."
         }
       },
       "add_number": {
         "title": "Zahleneingabe hinzufügen",
-        "description": "Schreibt einen Zahlenwert in die LOGO! (z. B. Sollwert) und zeigt ihn an – wie das Eingabefeld im Tutorial.\n\n**Adresse:** das Wort, das du in LOGO!Soft einem **analogen Netzwerkeingang** zugewiesen hast, z. B. VW20.",
+        "description": "Schreibt einen Zahlenwert in die LOGO! (z. B. Sollwert) und zeigt ihn an – wie ein Eingabefeld.\n\n**Adresse:** das Wort, das du in LOGO!Soft einem **analogen Netzwerkeingang** zugewiesen hast, z. B. VW20.",
         "data": {
           "name": "Name",
           "address": "Adresse",
@@ -138,7 +139,7 @@
       },
       "add_range": {
         "title": "Mehrere Werte hinzufügen",
-        "description": "Legt auf einen Schlag z. B. Q1 bis Q4 als Anzeigen an (wie die vier Leuchtmelder im Tutorial). Bereits vorhandene werden übersprungen.",
+        "description": "Legt auf einen Schlag z. B. Q1 bis Q4 als Anzeigen an (wie vier Leuchtmelder). Bereits vorhandene werden übersprungen.",
         "data": {
           "group": "Bereich",
           "first": "Von Nummer",
@@ -158,6 +159,80 @@
         "data": {
           "scan_interval": "Intervall"
         }
+      },
+      "add_cover": {
+        "title": "Rollo hinzufügen",
+        "description": "Damit steuerst du ein Rollo mit **Auf**, **Stopp** und **Ab** und siehst die **Position in Prozent** (0 % = zu, 100 % = auf).\n\n**Das brauchst du (alles Adressen aus deinem LOGO!-Programm):**\n1. **Zähler-Adresse:** Dort hält die LOGO! die Position fest (z. B. `VW1118` oder `AM1`).\n2. **Taster:** Der Netzwerkeingang, der in der LOGO! den Tastendruck auslöst (z. B. `V10.1`).\n   • **Nur ein Taster** (Folge Ab → Stopp → Auf → Stopp): nur dieses Feld ausfüllen, **Ab-Taster leer lassen**.\n   • **Zwei Taster:** hier den Auf-Taster, unten den Ab-Taster eintragen.\n3. *Optional* ein **Stopp-Taster**.\n4. *Optional* die **Ausgänge** für Auf und Ab (z. B. `Q1`, `Q2`). Damit weiß Home Assistant sicher, ob das Rollo gerade fährt.\n\nUnten trägst du ein, welchen **Zählerwert** das Rollo hat, wenn es **ganz zu** und **ganz auf** ist.",
+        "data": {
+          "name": "Name des Rollos",
+          "address": "Adresse des Zählers",
+          "up_address": "Taster (bei zwei Tastern: Auf-Taster)",
+          "down_address": "Ab-Taster (leer lassen bei nur einem Taster)",
+          "stop_address": "Stopp-Taster (optional)",
+          "pos_closed": "Zählerwert bei ganz zu",
+          "pos_open": "Zählerwert bei ganz auf",
+          "pulse_ms": "Dauer des Tastendrucks",
+          "up_output": "Ausgang „fährt auf“ (optional)",
+          "down_output": "Ausgang „fährt zu“ (optional)"
+        },
+        "data_description": {
+          "address": "Wo die LOGO! die Position speichert. Beispiele: VW1118 · AM1 · VW3. Die Adresse findest du in HMI Droid am Zähler-Element oder in LOGO!Soft.",
+          "up_address": "Netzwerkeingang, der in der LOGO! den Tastendruck auslöst. Beispiele: V10.1 · DBX10.1 · 10.1. Hat dein Rollo nur EINEN Taster, trage ihn hier ein.",
+          "down_address": "Nur ausfüllen, wenn dein Rollo einen eigenen Ab-Taster hat. Sonst leer lassen (Einzeltaster-Modus).",
+          "stop_address": "Leer lassen, wenn dein Programm keinen eigenen Stopp-Eingang hat.",
+          "pos_closed": "Beispiel: 0. Zählt dein Zähler beim Schließen hoch, trage hier den größeren Wert ein und unten den kleineren.",
+          "pos_open": "Beispiel: 15 (wenn der Zähler in Sekunden zählt). Zählt er in Zehntelsekunden, trage 150 ein.",
+          "pulse_ms": "So lange bleibt der Netzwerkeingang auf 1. 500 ms sind meist sicher.",
+          "up_output": "Beispiele: Q1 · V1064.0. Verbessert die Anzeige „fährt auf / fährt zu“.",
+          "down_output": "Beispiele: Q2 · V1064.1."
+        }
+      },
+      "edit_entity": {
+        "title": "Welchen Wert ändern oder löschen?",
+        "description": "Wähle den Wert. Im nächsten Schritt kannst du ihn ändern oder löschen.",
+        "data": {
+          "entity": "Wert"
+        }
+      },
+      "edit_form": {
+        "title": "„{name}“ bearbeiten",
+        "description": "Ändere die Felder und wähle danach **Absenden**. Oder setze unten das Häkchen **Diesen Wert löschen**. Fertig ist es erst nach **Speichern und beenden** im Menü.",
+        "data": {
+          "name": "Name des Rollos",
+          "address": "Adresse des Zählers",
+          "state_address": "Rückmelde-Adresse (optional)",
+          "pulse_ms": "Dauer des Tastendrucks",
+          "unit": "Einheit (optional)",
+          "factor": "Faktor",
+          "signed": "Mit Vorzeichen (−32768 … 32767)",
+          "min": "Kleinster Wert",
+          "max": "Größter Wert",
+          "step": "Schrittweite",
+          "up_address": "Taster (bei zwei Tastern: Auf-Taster)",
+          "down_address": "Ab-Taster (leer lassen bei nur einem Taster)",
+          "stop_address": "Stopp-Taster (optional)",
+          "pos_closed": "Zählerwert bei ganz zu",
+          "pos_open": "Zählerwert bei ganz auf",
+          "up_output": "Ausgang „fährt auf“ (optional)",
+          "down_output": "Ausgang „fährt zu“ (optional)",
+          "delete": "Diesen Wert löschen"
+        },
+        "data_description": {
+          "address": "Wo die LOGO! die Position speichert. Beispiele: VW1118 · AM1 · VW3. Die Adresse findest du in HMI Droid am Zähler-Element oder in LOGO!Soft.",
+          "state_address": "Leer lassen = der Schalter zeigt den Zustand seines eigenen Bits. Alternativ z. B. Q1, damit der Schalter den echten Ausgang anzeigt.",
+          "pulse_ms": "So lange bleibt der Netzwerkeingang auf 1. 500 ms sind meist sicher.",
+          "unit": "z. B. °C, V, %",
+          "factor": "Eingegebener Wert ÷ Faktor wird in die LOGO! geschrieben. Faktor 0,1 und Eingabe 21,5 → 215.",
+          "signed": "Aus lassen entspricht „Unsigned“ (0–65535).",
+          "min": "Grenzen gelten für den eingegebenen Wert (nach Faktor).",
+          "up_address": "Netzwerkeingang, der in der LOGO! den Tastendruck auslöst. Beispiele: V10.1 · DBX10.1 · 10.1. Hat dein Rollo nur EINEN Taster, trage ihn hier ein.",
+          "down_address": "Nur ausfüllen, wenn dein Rollo einen eigenen Ab-Taster hat. Sonst leer lassen (Einzeltaster-Modus).",
+          "stop_address": "Leer lassen, wenn dein Programm keinen eigenen Stopp-Eingang hat.",
+          "pos_closed": "Beispiel: 0. Zählt dein Zähler beim Schließen hoch, trage hier den größeren Wert ein und unten den kleineren.",
+          "pos_open": "Beispiel: 15 (wenn der Zähler in Sekunden zählt). Zählt er in Zehntelsekunden, trage 150 ein.",
+          "up_output": "Beispiele: Q1 · V1064.0. Verbessert die Anzeige „fährt auf / fährt zu“.",
+          "down_output": "Beispiele: Q2 · V1064.1."
+        }
       }
     },
     "error": {
@@ -168,7 +243,8 @@
       "name_required": "Bitte einen Namen eingeben.",
       "invalid_factor": "Der Faktor darf nicht 0 sein.",
       "invalid_range": "Ungültiger Bereich: Der kleinste Wert muss kleiner als der größte sein und die Schrittweite größer als 0.",
-      "range_invalid": "Ungültiger Bereich: „Von“ muss kleiner oder gleich „Bis“ sein und innerhalb der Anzahl dieses Bereichs liegen."
+      "range_invalid": "Ungültiger Bereich: „Von“ muss kleiner oder gleich „Bis“ sein und innerhalb der Anzahl dieses Bereichs liegen.",
+      "positions_equal": "Die beiden Zählerwerte (ganz zu und ganz auf) dürfen nicht gleich sein."
     },
     "abort": {
       "no_entities": "Es sind noch keine Werte eingerichtet, die entfernt werden könnten."
@@ -181,7 +257,8 @@
         "switch": "Schalter (Bit ein/aus schreiben)",
         "button": "Taster (kurzer Impuls)",
         "sensor": "Zahlenwert anzeigen (Analogwert lesen)",
-        "number": "Zahleneingabe (Analogwert schreiben)"
+        "number": "Zahleneingabe (Analogwert schreiben)",
+        "cover": "Rollo (Auf, Stopp, Ab mit Positionsanzeige)"
       }
     },
     "range_group": {
