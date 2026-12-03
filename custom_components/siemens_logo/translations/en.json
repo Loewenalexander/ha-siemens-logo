@@ -1,0 +1,195 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Siemens LOGO!",
+        "description": "The LOGO! must be reachable on the network and have an Ethernet **server connection** configured in LOGO!Soft Comfort (see README).\n\nTSAPs are crossed: **Local TSAP** = Home Assistant, **Remote TSAP** = LOGO!. The defaults (03.00 / 02.00) come from the Snap7 documentation.",
+        "data": {
+          "name": "Device name",
+          "host": "LOGO! IP address",
+          "port": "Port",
+          "model": "LOGO! model",
+          "local_tsap": "Local TSAP (Home Assistant)",
+          "remote_tsap": "Remote TSAP (LOGO!)"
+        },
+        "data_description": {
+          "port": "The S7 protocol uses port 102.",
+          "model": "0BA8 = LOGO! 8 (all 8.x variants), 0BA7 = LOGO! 7. The model determines which addresses names such as Q1 or AI1 map to.",
+          "local_tsap": "Write as 03.00 or 0300 (4 hex digits).",
+          "remote_tsap": "Write as 02.00 or 0200 (4 hex digits)."
+        }
+      },
+      "reconfigure": {
+        "title": "Change LOGO! connection",
+        "description": "Change IP address, port, model or TSAP values. The connection is tested before saving.",
+        "data": {
+          "name": "Device name",
+          "host": "LOGO! IP address",
+          "port": "Port",
+          "model": "LOGO! model",
+          "local_tsap": "Local TSAP (Home Assistant)",
+          "remote_tsap": "Remote TSAP (LOGO!)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the LOGO!. Check IP address, port 102, the server connection in LOGO!Soft Comfort and the TSAP values (see README, troubleshooting).",
+      "invalid_tsap": "Invalid TSAP. Use 4 hex digits, e.g. 03.00 or 0300.",
+      "unknown": "Unexpected error. See the Home Assistant log for details."
+    },
+    "abort": {
+      "already_configured": "This LOGO! (same IP and port) is already set up.",
+      "reconfigure_successful": "The connection settings were changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage LOGO! values",
+        "description": "Currently set up: **{count}** values.\n\nChoose which inputs, outputs, flags and analog values appear in Home Assistant. You can make several changes in a row. **They are applied only after \"Save and finish\".**",
+        "menu_options": {
+          "add_entity": "Add a single value",
+          "add_range": "Add several inputs/outputs at once",
+          "remove_entity": "Remove values",
+          "settings": "Change polling interval",
+          "finish": "Save and finish"
+        }
+      },
+      "add_entity": {
+        "title": "What do you want to add?",
+        "description": "Choose the kind of value.",
+        "data": {
+          "kind": "Kind"
+        }
+      },
+      "add_binary_sensor": {
+        "title": "Add indicator (on/off)",
+        "description": "Reads one bit of the LOGO!, e.g. output (Q1), input (I1) or flag (M1). Read only.\n\n**Address:** LOGO! name (Q1, I3, M5) or VM address (V1064.0).",
+        "data": {
+          "name": "Name",
+          "address": "Address"
+        },
+        "data_description": {
+          "address": "Examples: Q1 · I2 · M3 · V1064.0 · DBX1064.0"
+        }
+      },
+      "add_switch": {
+        "title": "Add switch",
+        "description": "Switches a bit of the LOGO! on and off.\n\n**Address:** the bit you assigned to a **network input** in LOGO!Soft, e.g. V10.1.",
+        "data": {
+          "name": "Name",
+          "address": "Write address",
+          "state_address": "Feedback address (optional)"
+        },
+        "data_description": {
+          "address": "Examples: V10.1 · DBX10.1 · 10.1",
+          "state_address": "Empty = the switch shows the state of its own bit. Alternatively e.g. Q1 to show the real output."
+        }
+      },
+      "add_button": {
+        "title": "Add button",
+        "description": "Sets a bit to 1 briefly and then back to 0 (momentary).\n\n**Address:** the bit you assigned to a network input in LOGO!Soft, e.g. V10.2.",
+        "data": {
+          "name": "Name",
+          "address": "Address",
+          "pulse_ms": "Pulse length"
+        },
+        "data_description": {
+          "address": "Examples: V10.2 · DBX10.2 · 10.2",
+          "pulse_ms": "How long the bit stays at 1. 500 ms is usually safe."
+        }
+      },
+      "add_sensor": {
+        "title": "Show number value",
+        "description": "Reads an analog value of the LOGO!, e.g. analog input (AI1) or analog flag (AM1). Read only.\n\n**Address:** LOGO! name (AI1, AM2) or VM address (VW1032).",
+        "data": {
+          "name": "Name",
+          "address": "Address",
+          "unit": "Unit (optional)",
+          "factor": "Factor",
+          "signed": "Signed (−32768 … 32767)"
+        },
+        "data_description": {
+          "address": "Examples: AI1 · AM2 · VW1032 · DBW1032",
+          "unit": "e.g. °C, V, %",
+          "factor": "The value read is multiplied by this factor. Example: LOGO! returns 215 for 21.5 °C → factor 0.1."
+        }
+      },
+      "add_number": {
+        "title": "Add number input",
+        "description": "Writes a number to the LOGO! (e.g. setpoint) and shows it.\n\n**Address:** the word you assigned to an **analog network input** in LOGO!Soft, e.g. VW20.",
+        "data": {
+          "name": "Name",
+          "address": "Address",
+          "unit": "Unit (optional)",
+          "factor": "Factor",
+          "signed": "Signed (−32768 … 32767)",
+          "min": "Minimum",
+          "max": "Maximum",
+          "step": "Step"
+        },
+        "data_description": {
+          "address": "Examples: VW20 · DBW20 · NAI1",
+          "factor": "Entered value ÷ factor is written to the LOGO!. Factor 0.1 and input 21.5 → 215."
+        }
+      },
+      "add_range": {
+        "title": "Add several values",
+        "description": "Creates e.g. Q1 to Q4 as indicators in one go. Existing ones are skipped.",
+        "data": {
+          "group": "Area",
+          "first": "From number",
+          "last": "To number"
+        }
+      },
+      "remove_entity": {
+        "title": "Remove values",
+        "description": "Select the values to remove. The entities disappear after \"Save and finish\".",
+        "data": {
+          "remove": "Values to remove"
+        }
+      },
+      "settings": {
+        "title": "Polling interval",
+        "description": "How often Home Assistant reads the LOGO!. Shorter = faster display but more network load. 2 seconds is a good value.",
+        "data": {
+          "scan_interval": "Interval"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Address not recognised. Examples: Q1, AI1, V10.1, VW20, DBX10.1",
+      "unknown_name": "This name does not exist for this LOGO! model (e.g. NI/NQ only on LOGO! 8). Use the VM address instead.",
+      "bit_required": "A single bit is required here, e.g. Q1, M3 or V10.1.",
+      "analog_required": "A number value is required here, e.g. AI1, AM2 or VW20.",
+      "name_required": "Please enter a name.",
+      "invalid_factor": "The factor must not be 0.",
+      "invalid_range": "Invalid range: minimum must be smaller than maximum and step greater than 0.",
+      "range_invalid": "Invalid range: \"From\" must be less than or equal to \"To\" and within the count of this area."
+    },
+    "abort": {
+      "no_entities": "No values are set up yet that could be removed."
+    }
+  },
+  "selector": {
+    "entity_kind": {
+      "options": {
+        "binary_sensor": "Indicator on/off (read a bit) – e.g. output Q1",
+        "switch": "Switch (write a bit on/off)",
+        "button": "Button (short pulse)",
+        "sensor": "Show number value (read analog)",
+        "number": "Number input (write analog)"
+      }
+    },
+    "range_group": {
+      "options": {
+        "Q": "Q – outputs (indicators)",
+        "I": "I – inputs (indicators)",
+        "M": "M – flags (indicators)",
+        "AI": "AI – analog inputs (numbers)",
+        "AQ": "AQ – analog outputs (numbers)",
+        "AM": "AM – analog flags (numbers)"
+      }
+    }
+  }
+}

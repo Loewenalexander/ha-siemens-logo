@@ -1,0 +1,86 @@
+# Beispiel-Ansicht für die Siemens LOGO!
+# Einfügen: Dashboard -> Bearbeiten -> Raw-Konfigurationseditor -> unter "views:" einfügen.
+# Die Entitäten-IDs passen zum Gerätenamen "LOGO!" und den Wertnamen aus der README
+# (Q1..Q4, Schalter, Taster, Analogeingang, Sollwert). Bei anderen Namen bitte anpassen.
+title: LOGO!
+path: logo
+icon: mdi:lightning-bolt-circle
+cards:
+  - type: heading
+    heading: Steuerung
+    icon: mdi:gesture-tap-button
+
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: switch.logo_schalter
+        name: Schalter
+        icon: mdi:toggle-switch
+        color: green
+        vertical: true
+        tap_action:
+          action: toggle
+      - type: tile
+        entity: button.logo_taster
+        name: Taster
+        icon: mdi:gesture-tap-button
+        color: blue
+        vertical: true
+        tap_action:
+          action: perform-action
+          perform_action: button.press
+          target:
+            entity_id: button.logo_taster
+
+  - type: heading
+    heading: Ausgänge
+    icon: mdi:lightbulb-group
+
+  - type: grid
+    columns: 4
+    square: false
+    cards:
+      - type: tile
+        entity: binary_sensor.logo_q1
+        name: Q1
+        icon: mdi:lightbulb
+        color: amber
+        vertical: true
+      - type: tile
+        entity: binary_sensor.logo_q2
+        name: Q2
+        icon: mdi:lightbulb
+        color: amber
+        vertical: true
+      - type: tile
+        entity: binary_sensor.logo_q3
+        name: Q3
+        icon: mdi:lightbulb
+        color: amber
+        vertical: true
+      - type: tile
+        entity: binary_sensor.logo_q4
+        name: Q4
+        icon: mdi:lightbulb
+        color: amber
+        vertical: true
+
+  - type: heading
+    heading: Analogwerte
+    icon: mdi:chart-line
+
+  - type: gauge
+    entity: sensor.logo_analogeingang
+    name: Analogeingang AI1
+    min: 0
+    max: 1000
+    needle: true
+
+  - type: entities
+    show_header_toggle: false
+    entities:
+      - entity: number.logo_sollwert
+        name: Sollwert
+        icon: mdi:target
