@@ -219,7 +219,9 @@ Zählt dein Zähler beim **Schließen hoch** statt runter, trägst du die Werte 
 1. Neue ZIP-Datei entpacken.
 2. Auf GitHub dein Repository öffnen → **Add file → Upload files** → den **Inhalt** des entpackten Ordners hineinziehen →
    **Commit changes**. Dateien mit gleichem Namen werden überschrieben.
-3. In Home Assistant im **Marketplace** die Integration „Siemens LOGO!“ öffnen und aktualisieren, danach **Home Assistant neu starten**.
+3. **Das Release entsteht automatisch**, sobald sich die Versionsnummer in `manifest.json` ändert (Datei `.github/workflows/release.yml`).
+   Unter *Actions* siehst du den Ablauf, unter *Releases* das Ergebnis.
+4. In Home Assistant im **Marketplace** die Integration „Siemens LOGO!“ aktualisieren, danach **Home Assistant neu starten**.
    Deine eingerichteten Werte und Rollos bleiben erhalten.
 
 ## Dashboard-Karte für Rollos (einstellbar)
