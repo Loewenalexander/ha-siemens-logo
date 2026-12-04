@@ -9,6 +9,6 @@
   "issue_tracker": "https://github.com/DEIN-GITHUB-NAME/ha-siemens-logo/issues",
   "after_dependencies": ["http", "frontend"],
   "requirements": ["python-snap7>=3.7.0"],
-  "version": "1.6.1"
+  "version": "1.6.2"
 
 }

@@ -21,6 +21,7 @@
  *   show_presets: false
  *   preset_values: [25, 50, 75, 100]
  *   preset_height: 40           # px
+ *   preset_unit: true           # "%"-Zeichen auf den Tasten (false = nur Zahlen)
  *   # Anzeige
  *   show_bar: true
  *   bar_fills: open             # open | closed
@@ -37,7 +38,7 @@
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.6.1";
+const LOGO_ROLLO_CARD_VERSION = "1.6.2";
 
 const DEFAULTS = {
   title: "Rollos",
@@ -51,6 +52,7 @@ const DEFAULTS = {
   show_presets: false,
   preset_values: [25, 50, 75, 100],
   preset_height: 40,
+  preset_unit: true,
   show_bar: true,
   bar_fills: "open",
   percent_position: "auto",
@@ -220,7 +222,10 @@ class LogoRolloCard extends HTMLElement {
         .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-btn, 1)); border-radius: 10px; padding: 0 2px; }
         @container (max-width: 240px) { .presets button { font-size: calc(.85em * var(--f-btn, 1)); } }
         @container (max-width: 200px) { .presets .u { display: none; } }
-        @container (max-width: 120px) { .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @container (max-width: 150px) { .presets { gap: 4px; } .presets button { font-size: calc(.75em * var(--f-btn, 1)); } }
+        @container (max-width: 125px) { .presets { gap: 3px; } .presets button { font-size: calc(.68em * var(--f-btn, 1)); padding: 0; } }
+        .presets button { text-overflow: clip; }
+        .presets.nounit .u { display: none; }
 
         .unavail { opacity: .55; }
         .empty { padding: 12px 4px 16px; color: var(--secondary-text-color, #666); }
@@ -283,7 +288,7 @@ class LogoRolloCard extends HTMLElement {
 
     if (this._presets.length) {
       const box = document.createElement("div");
-      box.className = "presets";
+      box.className = "presets" + (c.preset_unit === false ? " nounit" : "");
       for (const v of this._presets) {
         const b = document.createElement("button");
         b.title = `${v} %`;
@@ -507,6 +512,7 @@ class LogoRolloCardEditor extends HTMLElement {
 
         ${sec(3, "Feste Positionen (zweite Tastenreihe)", `
           ${chk("show_presets", "Zusätzliche Tasten für feste Positionen anzeigen")}
+          ${chk("preset_unit", "%-Zeichen auf den Tasten anzeigen")}
           ${txt("preset_values", "Werte in % (mit Komma trennen, bis zu 4 pro Reihe)")}
           <div class="hint">Standard: 25, 50, 75, 100. Die Werte folgen der Einstellung „Prozentzahl bedeutet“ unter Anzeige. Beispiel: 50 = halb offen bzw. halb zu.</div>
           ${rng("preset_height", "Höhe dieser Tasten", 28, 90, 2, "px")}`, false)}
