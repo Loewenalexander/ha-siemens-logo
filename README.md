@@ -222,37 +222,69 @@ Zählt dein Zähler beim **Schließen hoch** statt runter, trägst du die Werte 
 3. In Home Assistant im **Marketplace** die Integration „Siemens LOGO!“ öffnen und aktualisieren, danach **Home Assistant neu starten**.
    Deine eingerichteten Werte und Rollos bleiben erhalten.
 
-## Dashboard-Karte für Rollos (zwei Taster nebeneinander)
+## Dashboard-Karte für Rollos (einstellbar)
 
 Die Integration bringt eine eigene Karte mit. Sie zeigt **alle Rollos aller LOGO!-Geräte** gemeinsam an
 (z. B. LOGO! und LOGO2 in einer Liste). Pro Rollo: Name, **Position in %**, Fahrtrichtung, **Zählerwert mit Pfeil**
-(↑ steigt / ↓ fällt) und zwei große Taster **Auf** und **Zu** nebeneinander. Der Taster der laufenden Richtung wird zu **Stopp**.
+(↑ steigt / ↓ fällt), ein Balken und zwei große Taster **Auf** und **Zu** nebeneinander.
+Der Taster der laufenden Richtung wird zu **Stopp**.
 
 **Einbauen:**
 1. Home Assistant nach dem Update **neu starten**, danach die Seite bzw. App **neu laden** (Cache leeren, falls die Karte nicht gefunden wird).
-2. Dashboard → Stift → **Karte hinzufügen** → ganz unten **Manuell**.
-3. Einfügen und speichern:
+2. Dashboard → Stift → **Karte hinzufügen** → **„LOGO! Rollos“** suchen. Falls sie nicht in der Liste steht: ganz unten **Manuell** und einfügen:
 
 ```yaml
 type: custom:logo-rollo-card
-title: Rollos
 ```
 
-Das war es. Ohne weitere Angaben findet die Karte alle Rollos der Integration selbst. Optionen:
+**Einstellen (ohne YAML):** Beim Bearbeiten der Karte öffnet sich ein Editor mit:
+* **Titel** und **Beschriftung der Taster** (Auf / Zu / Stopp), Symbole ▲ ▼ ■ ein/aus
+* **Größe:** Höhe der Taster, Schriftgröße, Anzahl der Spalten, Anordnung der Taster (bei schmalen Rollos automatisch **übereinander**, z. B. bei zwei Rollos nebeneinander)
+* **Balken:** an/aus und ob er zeigt, *wie weit offen* oder *wie weit zu* das Rollo ist
+* **Prozentzahl:** zeigt *offen* oder *zu* als 100 %
+* **Statustext** und **Zählerwert** mit Pfeil ein/aus (beides aus = nur Prozentwert)
+* **Farben:** Balken, Balken-Hintergrund, Taster, aktiver Taster, Taster-Schrift, Hintergrund je Rollo. „Standard“ setzt die Farbe zurück
+* **Rollos:** mit ▲ ▼ **Reihenfolge ändern**, eigenen **Namen** vergeben, einzelne **ausblenden**
+
+Alles als YAML (alle Angaben sind optional):
 
 ```yaml
 type: custom:logo-rollo-card
 title: Rollos
-show_counter: true        # Zählerwert + Pfeil anzeigen (false = ausblenden)
-columns: 2                # feste Spaltenzahl (Standard: automatisch, am Handy eine Spalte)
-entities:                 # optional: nur diese Rollos, in dieser Reihenfolge
-  - cover.logo_wohnen_rollo
+columns: 0                 # 0 = automatisch, sonst 1-4
+button_height: 52          # Höhe der Taster in px
+text_scale: 100            # Schriftgröße in %
+button_layout: auto        # auto = schmal: Taster übereinander | side = nebeneinander | stacked = übereinander
+label_up: Auf
+label_down: Zu
+label_stop: Stopp
+show_icons: true
+show_counter: true         # Zählerwert (false = nur Prozentwert)
+show_state: true           # Statustext
+show_bar: true
+bar_fills: open            # open = Balken zeigt "offen", closed = Balken zeigt "zu"
+percent_shows: open        # Prozentzahl: open = offen, closed = zu
+bar_color: "#4caf50"        # Farben, alle optional
+bar_background: "#cccccc"
+button_color: "#e0e0e0"
+button_active_color: "#ff9800"
+button_text_color: "#000000"
+room_background: "#fafafa"
+entities:                  # leer = alle Rollos automatisch
+  - entity: cover.logo_wohnen_rollo
+    name: Wohnzimmer
   - entity: cover.logo2_buero_rollo
-    name: Arbeitszimmer   # optional: eigener Anzeigename
+    hidden: true
 ```
 
-Die Richtung steht auch als Attribute am Rollo (`zaehler_trend`: steigt/fällt/steht, `fahrtrichtung`: auf/zu/steht,
+**Designs (Themes):** Ohne eigene Farben nutzt die Karte die Farben des gewählten Home-Assistant-Designs (hell, dunkel oder eigenes Design).
+
+Die Richtung steht auch als Attribut am Rollo (`zaehler_trend`: steigt/fällt/steht, `fahrtrichtung`: auf/zu/steht,
 `zaehlerwert`) und kann in Automationen genutzt werden.
+
+**Zähler läuft andersherum als gedacht?** Dann stimmen die Werte „ganz zu“ und „ganz auf“ im Rollo nicht (vertauscht).
+Korrigiere sie unter *Zahnrad ⚙ → Wert bearbeiten oder einzeln löschen*, dann stimmen auch Prozentzahl und Positionsfahrt.
+Nur das Aussehen des Balkens änderst du im Karten-Editor unter „Der Balken zeigt“.
 
 ## Einzelnen Wert ändern oder löschen
 
