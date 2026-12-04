@@ -293,7 +293,7 @@ entities:                  # leer = alle Rollos automatisch
     hidden: true
 ```
 
-**Feste Positionen:** Die Werte beziehen sich auf die Einstellung „Prozentzahl bedeutet“. Steht sie auf „offen“, fährt „50 %“ auf halb offen. Steht sie auf „zu“, bedeutet „75 %“ drei Viertel zu. Die Taste der aktuell erreichten Position leuchtet.
+**Feste Positionen:** Bis zu vier Tasten stehen in einer Reihe (bei mehr Werten folgt eine zweite Reihe). Bei sehr schmalen Rollos entfällt das „%“-Zeichen auf den Tasten, damit alles lesbar bleibt. Die Werte beziehen sich auf die Einstellung „Prozentzahl bedeutet“. Steht sie auf „offen“, fährt „50 %“ auf halb offen. Steht sie auf „zu“, bedeutet „75 %“ drei Viertel zu. Die Taste der aktuell erreichten Position leuchtet.
 
 **Vorschau in der Kartenauswahl:** Die Karte zeigt dort eine Live-Vorschau mit deinen echten Rollos. Ein festes Bild kann Home Assistant für eigene Karten nicht anzeigen.
 

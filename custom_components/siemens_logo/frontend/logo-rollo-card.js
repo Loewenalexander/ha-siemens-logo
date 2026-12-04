@@ -37,7 +37,7 @@
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.6.0";
+const LOGO_ROLLO_CARD_VERSION = "1.6.1";
 
 const DEFAULTS = {
   title: "Rollos",
@@ -216,8 +216,11 @@ class LogoRolloCard extends HTMLElement {
         button.active { background: var(--lr-btn-active, var(--primary-color, #03a9f4)); color: var(--lr-btn-active-text, var(--text-primary-color, #fff)); }
         button:disabled { opacity: .4; cursor: default; }
 
-        .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; margin-top: 10px; }
-        .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-btn, 1)); border-radius: 10px; }
+        .presets { display: grid; grid-template-columns: repeat(${Math.max(1, Math.min(4, parsePresets(c.preset_values).length))}, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+        .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-btn, 1)); border-radius: 10px; padding: 0 2px; }
+        @container (max-width: 240px) { .presets button { font-size: calc(.85em * var(--f-btn, 1)); } }
+        @container (max-width: 200px) { .presets .u { display: none; } }
+        @container (max-width: 120px) { .presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
         .unavail { opacity: .55; }
         .empty { padding: 12px 4px 16px; color: var(--secondary-text-color, #666); }
@@ -283,7 +286,13 @@ class LogoRolloCard extends HTMLElement {
       box.className = "presets";
       for (const v of this._presets) {
         const b = document.createElement("button");
-        b.textContent = `${v} %`;
+        b.title = `${v} %`;
+        const num = document.createElement("span");
+        num.textContent = String(v);
+        const unit = document.createElement("span");
+        unit.className = "u";
+        unit.textContent = " %";
+        b.append(num, unit);
         // Angezeigter Wert -> Position des Rollos (0 = zu, 100 = auf)
         const target = c.percent_shows === "closed" ? 100 - v : v;
         b.addEventListener("click", () =>
@@ -498,7 +507,7 @@ class LogoRolloCardEditor extends HTMLElement {
 
         ${sec(3, "Feste Positionen (zweite Tastenreihe)", `
           ${chk("show_presets", "Zusätzliche Tasten für feste Positionen anzeigen")}
-          ${txt("preset_values", "Werte in % (mit Komma trennen)")}
+          ${txt("preset_values", "Werte in % (mit Komma trennen, bis zu 4 pro Reihe)")}
           <div class="hint">Standard: 25, 50, 75, 100. Die Werte folgen der Einstellung „Prozentzahl bedeutet“ unter Anzeige. Beispiel: 50 = halb offen bzw. halb zu.</div>
           ${rng("preset_height", "Höhe dieser Tasten", 28, 90, 2, "px")}`, false)}
 
