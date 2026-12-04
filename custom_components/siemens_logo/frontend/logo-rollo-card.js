@@ -2,54 +2,66 @@
  * LOGO! Rollo-Karte für Home Assistant (mit grafischem Editor)
  *
  * Zeigt alle Rollos der Siemens-LOGO!-Integration (auch mehrerer LOGOs) gemeinsam an:
- * Name, Position in %, Fahrtrichtung, Zählerwert und zwei große Taster (Auf / Zu) nebeneinander.
+ * Name, Position in %, Fahrtrichtung, Zählerwert, zwei große Taster (Auf / Zu) und
+ * optional eine Reihe Zusatztasten für feste Positionen (z. B. 25 / 50 / 75 / 100 %).
  * Der Taster der aktuellen Fahrtrichtung wird zu „Stopp“.
  *
- * Einstellen: Dashboard bearbeiten → Karte hinzufügen → „LOGO! Rollos“ → Editor.
- * Oder per YAML (alle Angaben optional):
+ * Einstellen: Dashboard bearbeiten → Karte bearbeiten (grafischer Editor), oder per YAML.
+ * Alle Angaben sind optional:
  *   type: custom:logo-rollo-card
  *   title: Rollos
- *   entities:                       # leer = automatisch alle LOGO!-Rollos
- *     - entity: cover.logo_wohnen_rollo
- *       name: Wohnzimmer            # eigener Anzeigename
- *       hidden: false               # true = ausblenden
- *   columns: 0                      # 0 = automatisch, sonst 1-4
- *   button_height: 52               # Höhe der Taster in px
- *   text_scale: 100                 # Schriftgröße in %
- *   button_layout: auto             # auto = schmal: Taster übereinander | side = nebeneinander | stacked = übereinander
- *   label_up: Auf
- *   label_down: Zu
- *   label_stop: Stopp
- *   show_icons: true                # ▲ ▼ ■ vor der Beschriftung
- *   show_counter: true              # Zählerwert mit Pfeil (false = nur Prozentwert)
- *   show_state: true                # Statustext (fährt auf / zu / offen ...)
- *   percent_shows: open             # Prozentzahl: open = Öffnung, closed = Verdeckung (zu)
- *   show_bar: true                  # Balken
- *   bar_fills: open                 # open = Balken zeigt „wie weit offen“, closed = „wie weit zu“
- *   bar_color: "#4caf50"            # Farben (alle optional, sonst Farben des HA-Designs)
- *   bar_background: "#cccccc"
- *   button_color: "#e0e0e0"
- *   button_active_color: "#ff9800"
- *   button_text_color: "#000000"
- *   room_background: "#fafafa"
+ *   columns: 0                  # 0 = automatisch, sonst 1-4
+ *   entities: [ {entity: cover.x, name: "Eigener Name", hidden: false} ]
+ *   # Taster
+ *   label_up: Auf / label_down: Zu / label_stop: Stopp
+ *   show_icons: true
+ *   button_height: 52           # px
+ *   button_layout: auto         # auto | side (nebeneinander) | stacked (übereinander)
+ *   # Feste Positionen
+ *   show_presets: false
+ *   preset_values: [25, 50, 75, 100]
+ *   preset_height: 40           # px
+ *   # Anzeige
+ *   show_bar: true
+ *   bar_fills: open             # open | closed
+ *   percent_position: auto      # auto | right | below | hidden
+ *   percent_shows: open         # open | closed
+ *   show_state: true
+ *   show_counter: true
+ *   # Schriftgrößen in % (100 = Standard)
+ *   text_scale: 100             # alle Schriften gemeinsam
+ *   name_size: 100              # Name des Rollos
+ *   percent_size: 100           # Prozentzahl
+ *   info_size: 100              # Statuszeile (fährt auf, Zähler ...)
+ *   button_size: 100            # Beschriftung der Taster
+ *   # Farben (sonst die des HA-Designs)
+ *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.5.0";
+const LOGO_ROLLO_CARD_VERSION = "1.6.0";
 
 const DEFAULTS = {
   title: "Rollos",
   columns: 0,
-  button_height: 52,
-  text_scale: 100,
-  button_layout: "auto",
   label_up: "Auf",
   label_down: "Zu",
   label_stop: "Stopp",
   show_icons: true,
-  show_counter: true,
-  show_state: true,
+  button_height: 52,
+  button_layout: "auto",
+  show_presets: false,
+  preset_values: [25, 50, 75, 100],
+  preset_height: 40,
   show_bar: true,
   bar_fills: "open",
+  percent_position: "auto",
   percent_shows: "open",
+  show_state: true,
+  show_counter: true,
+  text_scale: 100,
+  name_size: 100,
+  percent_size: 100,
+  info_size: 100,
+  button_size: 100,
 };
 
 const COLOR_KEYS = [
@@ -61,6 +73,10 @@ const COLOR_KEYS = [
   ["room_background", "Hintergrund je Rollo"],
 ];
 
+const TOLERANCE = 2; // Prozent: so nah gilt eine feste Position als „erreicht“
+
+const entId = (e) => (typeof e === "string" ? e : e.entity);
+
 // Lesbare Schriftfarbe (schwarz/weiß) passend zu einer Hintergrundfarbe
 function contrastColor(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
@@ -70,7 +86,16 @@ function contrastColor(hex) {
   return lum > 0.6 ? "#000000" : "#ffffff";
 }
 
-const entId = (e) => (typeof e === "string" ? e : e.entity);
+// Werte für feste Positionen: Liste oder Text "25, 50, 75" -> Zahlen 0..100
+function parsePresets(v) {
+  const raw = Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/);
+  const out = [];
+  for (const x of raw) {
+    const n = Number(x);
+    if (x !== "" && x !== null && Number.isFinite(n) && n >= 0 && n <= 100 && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
 
 // Anzeigename: eigener Name > Friendly Name ohne Gerätenamen ("LOGO! Wohnen Rollo" -> "Wohnen Rollo")
 function logoName(hass, id, custom) {
@@ -146,30 +171,54 @@ class LogoRolloCard extends HTMLElement {
       <style>
         ha-card { padding: 12px 12px 4px; color: var(--primary-text-color, #212121); }
         .title { font-size: 1.2em; font-weight: 500; padding: 2px 4px 10px; }
-        .grid { display: grid; gap: 12px; padding-bottom: 8px; font-size: calc(var(--scale, 100) * 1%);
+        .grid { display: grid; gap: 12px; padding-bottom: 8px;
                 grid-template-columns: ${cols ? `repeat(${cols}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(260px, 1fr))"}; }
-        .room { color: var(--primary-text-color, #212121); font-size: 16px; border: 1px solid var(--divider-color, #ddd); border-radius: 14px; padding: 10px 12px 12px; background: var(--lr-room-bg, var(--card-background-color, #fff)); min-width: 0; }
+
+        /* Ein Rollo. Alle Schriftgrößen hängen an --s (Gesamtskala) und je einem eigenen Faktor. */
+        .room { container-type: inline-size; color: var(--primary-text-color, #212121); font-size: calc(16px * var(--s, 1));
+                border: 1px solid var(--divider-color, #ddd); border-radius: 14px; padding: 10px 12px 12px;
+                background: var(--lr-room-bg, var(--card-background-color, #fff)); min-width: 0; }
         .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-        .name { font-size: 1.05em; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pct { font-size: 1.3em; font-weight: 600; font-variant-numeric: tabular-nums; }
-        .sub { display: flex; justify-content: space-between; color: var(--secondary-text-color, #666); font-size: 0.85em; min-height: 1.3em; margin-top: 2px; }
+        .name { font-size: calc(1.05em * var(--f-name, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        .pct { font-size: calc(1.3em * var(--f-pct, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .sub { display: flex; justify-content: space-between; gap: 8px; color: var(--secondary-text-color, #666);
+               font-size: calc(.85em * var(--f-info, 1)); min-height: 1.3em; margin-top: 2px; }
+        .sub span { min-width: 0; }
+        .counter { white-space: nowrap; }
+
+        /* Prozentzahl: rechts neben dem Namen (Standard) oder in eigener Zeile unter dem Namen */
+        .pp-below .head { flex-direction: column; align-items: flex-start; gap: 0; }
+        .pp-below .name { white-space: normal; }
+        @container (max-width: 240px) {
+          .pp-auto .head { flex-direction: column; align-items: flex-start; gap: 0; }
+          .pp-auto .name { white-space: normal; }
+        }
+        .pp-hidden .pct { display: none; }
+
         .bar { position: relative; height: 12px; border-radius: 6px; background: var(--lr-bar-bg, var(--divider-color, #e0e0e0)); margin: 8px 0 10px; overflow: hidden; }
         .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--lr-bar, var(--primary-color, #03a9f4)); border-radius: 6px; transition: width .4s ease; }
         .bar.moving .fill { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 8px, transparent 8px 16px); background-color: var(--lr-bar, var(--primary-color, #03a9f4)); }
         .nobar .bar { display: none; }
         .nobar .btnwrap { margin-top: 10px; }
+        .nosub .sub { display: none; }
+
         .btnwrap { container-type: inline-size; }
         .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .room.stack .btns { grid-template-columns: 1fr; }
         @container (max-width: 240px) { .room.auto .btns { grid-template-columns: 1fr; } }
         @container (max-width: 330px) { .room.side .ic { display: none; } }
         @container (min-width: 241px) and (max-width: 330px) { .room.auto .ic { display: none; } }
-        button { font: inherit; font-size: 1.05em; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; min-height: ${Number(c.button_height) || 52}px; border: 0; border-radius: 12px; cursor: pointer;
+
+        button { font: inherit; font-size: calc(1.05em * var(--f-btn, 1)); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px;
+                 min-height: ${Number(c.button_height) || 52}px; border: 0; border-radius: 12px; cursor: pointer;
                  background: var(--lr-btn, var(--secondary-background-color, #eee)); color: var(--lr-btn-text, var(--primary-text-color, #222)); -webkit-tap-highlight-color: transparent; }
         button:active { filter: brightness(.9); }
         button.active { background: var(--lr-btn-active, var(--primary-color, #03a9f4)); color: var(--lr-btn-active-text, var(--text-primary-color, #fff)); }
-        .nosub .sub { display: none; }
         button:disabled { opacity: .4; cursor: default; }
+
+        .presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; margin-top: 10px; }
+        .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-btn, 1)); border-radius: 10px; }
+
         .unavail { opacity: .55; }
         .empty { padding: 12px 4px 16px; color: var(--secondary-text-color, #666); }
       </style>
@@ -180,8 +229,14 @@ class LogoRolloCard extends HTMLElement {
     const titleEl = root.querySelector(".title");
     if (titleEl) titleEl.textContent = c.title;
     this._grid = root.querySelector(".grid");
-    this._grid.style.setProperty("--scale", String(Number(c.text_scale) || 100));
-    const set = (v, val) => { if (val) this._grid.style.setProperty(v, val); };
+    const g = this._grid.style;
+    const pc = (v) => String((Number(v) || 100) / 100);
+    g.setProperty("--s", pc(c.text_scale));
+    g.setProperty("--f-name", pc(c.name_size));
+    g.setProperty("--f-pct", pc(c.percent_size));
+    g.setProperty("--f-info", pc(c.info_size));
+    g.setProperty("--f-btn", pc(c.button_size));
+    const set = (v, val) => { if (val) g.setProperty(v, val); };
     set("--lr-bar", c.bar_color);
     set("--lr-bar-bg", c.bar_background);
     set("--lr-btn", c.button_color);
@@ -190,14 +245,16 @@ class LogoRolloCard extends HTMLElement {
     // Schrift: eigene Farbe, sonst automatisch lesbar zur gewählten Tasterfarbe
     set("--lr-btn-text", c.button_text_color || contrastColor(c.button_color));
     set("--lr-btn-active-text", contrastColor(c.button_active_color));
+    this._presets = c.show_presets ? parsePresets(c.preset_values) : [];
     this._built = true;
   }
 
   _makeRow(id) {
+    const c = this._config;
     const el = document.createElement("div");
-    const layout = { side: "side", stacked: "stack" }[this._config.button_layout] || "auto";
-    el.className = `room ${layout}` + (this._config.show_bar ? "" : " nobar") +
-      (this._config.show_state || this._config.show_counter ? "" : " nosub");
+    const layout = { side: "side", stacked: "stack" }[c.button_layout] || "auto";
+    const pp = { right: "right", below: "below", hidden: "hidden" }[c.percent_position] || "auto";
+    el.className = `room ${layout} pp-${pp}` + (c.show_bar ? "" : " nobar") + (c.show_state || c.show_counter ? "" : " nosub");
     el.innerHTML = `
       <div class="head"><span class="name"></span><span class="pct"></span></div>
       <div class="sub"><span class="state"></span><span class="counter"></span></div>
@@ -216,9 +273,27 @@ class LogoRolloCard extends HTMLElement {
       fill: el.querySelector(".fill"),
       up: el.querySelector("button.up"),
       down: el.querySelector("button.down"),
+      presets: [],
     };
     row.up.addEventListener("click", () => this._press(id, 1));
     row.down.addEventListener("click", () => this._press(id, -1));
+
+    if (this._presets.length) {
+      const box = document.createElement("div");
+      box.className = "presets";
+      for (const v of this._presets) {
+        const b = document.createElement("button");
+        b.textContent = `${v} %`;
+        // Angezeigter Wert -> Position des Rollos (0 = zu, 100 = auf)
+        const target = c.percent_shows === "closed" ? 100 - v : v;
+        b.addEventListener("click", () =>
+          this._hass.callService("cover", "set_cover_position", { entity_id: id, position: target })
+        );
+        row.presets.push({ btn: b, target });
+        box.appendChild(b);
+      }
+      el.appendChild(box);
+    }
     return row;
   }
 
@@ -268,8 +343,10 @@ class LogoRolloCard extends HTMLElement {
     const c = this._config;
     const state = this._hass.states[id];
     row.name.textContent = logoName(this._hass, id, this._names.get(id));
-    if (!state || state.state === "unavailable" || state.state === "unknown") {
-      row.el.classList.add("unavail");
+    const unavailable = !state || state.state === "unavailable" || state.state === "unknown";
+    row.el.classList.toggle("unavail", unavailable);
+    for (const p of row.presets) p.btn.disabled = unavailable;
+    if (unavailable) {
       row.pct.textContent = "–";
       row.state.textContent = "nicht verfügbar";
       row.counter.textContent = "";
@@ -280,7 +357,6 @@ class LogoRolloCard extends HTMLElement {
       this._setBtn(row.down, "▼", c.label_down);
       return;
     }
-    row.el.classList.remove("unavail");
     row.up.disabled = row.down.disabled = false;
 
     const a = state.attributes;
@@ -315,6 +391,10 @@ class LogoRolloCard extends HTMLElement {
     row.down.classList.toggle("active", closing);
     this._setBtn(row.up, opening ? "■" : "▲", opening ? c.label_stop : c.label_up);
     this._setBtn(row.down, closing ? "■" : "▼", closing ? c.label_stop : c.label_down);
+
+    for (const p of row.presets) {
+      p.btn.classList.toggle("active", !opening && !closing && pos !== null && Math.abs(pos - p.target) <= TOLERANCE);
+    }
   }
 }
 
@@ -352,131 +432,125 @@ class LogoRolloCardEditor extends HTMLElement {
 
   // Liste der Rollos: gespeicherte Reihenfolge + neu gefundene hinten dran
   _rollos() {
-    const saved = (this._config.entities || []).map((e) =>
-      typeof e === "string" ? { entity: e } : { ...e }
-    );
+    const saved = (this._config.entities || []).map((e) => (typeof e === "string" ? { entity: e } : { ...e }));
     const have = new Set(saved.map((e) => e.entity));
     for (const id of autoRollos(this._hass)) if (!have.has(id)) saved.push({ entity: id });
     return saved;
   }
 
   _saveRollos(list) {
-    const clean = list.map((e) => {
+    this._set("entities", list.map((e) => {
       const o = { entity: e.entity };
       if (e.name) o.name = e.name;
       if (e.hidden) o.hidden = true;
       return o;
-    });
-    this._set("entities", clean);
+    }));
   }
 
   _render() {
     const c = { ...DEFAULTS, ...this._config };
-    const root = this;
-    root.innerHTML = `
+    // kleine Bausteine für die Formularfelder
+    const sel = (k, label, opts) => `<label>${label}<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></label>`;
+    const rng = (k, label, min, max, step, unit) => `<label>${label} <span class="val" id="v_${k}"></span><input type="range" min="${min}" max="${max}" step="${step}" data-k="${k}" data-unit="${unit}"></label>`;
+    const chk = (k, label) => `<label class="chk"><input type="checkbox" data-k="${k}"> ${label}</label>`;
+    const txt = (k, label) => `<label>${label}<input type="text" data-k="${k}"></label>`;
+    const sec = (n, title, body, open = true) => `<details class="sec s${n}" ${open ? "open" : ""}><summary>${title}</summary><div class="body">${body}</div></details>`;
+
+    this.innerHTML = `
       <style>
-        .ed { display: flex; flex-direction: column; gap: 18px; padding: 4px 0 8px; color: var(--primary-text-color); }
-        .ed h4 { margin: 0 0 6px; font-size: 1em; font-weight: 600; }
+        .ed { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 8px; color: var(--primary-text-color); }
+        .sec { border: 1px solid var(--divider-color, #ddd); border-left-width: 6px; border-radius: 10px; background: var(--card-background-color, #fff); }
+        .sec > summary { cursor: pointer; font-weight: 600; font-size: 1.02em; padding: 12px; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+        .sec > summary::-webkit-details-marker { display: none; }
+        .sec > summary::after { content: "▾"; color: var(--secondary-text-color); transition: transform .2s; }
+        .sec:not([open]) > summary::after { transform: rotate(-90deg); }
+        .sec .body { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 14px; }
+        .s1 { border-left-color: #009ac7; } .s2 { border-left-color: #7cb342; } .s3 { border-left-color: #fb8c00; }
+        .s4 { border-left-color: #8e24aa; } .s5 { border-left-color: #e53935; } .s6 { border-left-color: #00897b; } .s7 { border-left-color: #546e7a; }
         .ed label { display: flex; flex-direction: column; gap: 4px; font-size: .9em; color: var(--secondary-text-color); }
         .ed input[type=text], .ed select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--divider-color, #ccc); background: var(--card-background-color, #fff); color: var(--primary-text-color); min-width: 0; width: 100%; box-sizing: border-box; }
         .ed input[type=range] { width: 100%; }
         .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-        .row2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
         .chk { flex-direction: row !important; align-items: center; gap: 10px !important; font-size: 1em !important; color: var(--primary-text-color) !important; }
-        .rollo { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--divider-color, #ddd); border-radius: 10px; margin-bottom: 8px; }
+        .sub-h { font-size: .8em; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); margin-top: 4px; }
+        .rollo { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--divider-color, #ddd); border-radius: 10px; }
         .rollo.off { opacity: .55; }
         .mv { display: flex; flex-direction: column; gap: 4px; }
         .mv button, .vis { font: inherit; border: 0; border-radius: 8px; background: var(--secondary-background-color, #eee); color: var(--primary-text-color); min-width: 40px; min-height: 36px; cursor: pointer; }
-        .mv button:disabled { opacity: .35; }
+        .mv button:disabled, .vis:disabled { opacity: .35; }
         .eid { font-size: .75em; color: var(--secondary-text-color); margin-top: 2px; word-break: break-all; }
         .hint { font-size: .85em; color: var(--secondary-text-color); }
-        .val { float: right; color: var(--primary-text-color); }
-        .crow { display: grid; grid-template-columns: 1fr 48px 74px auto; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .95em; }
+        .val { float: right; color: var(--primary-text-color); font-weight: 600; }
+        .crow { display: grid; grid-template-columns: 1fr 48px 74px auto; gap: 8px; align-items: center; font-size: .95em; }
         .crow input[type=color] { width: 48px; height: 36px; padding: 0; border: 1px solid var(--divider-color, #ccc); border-radius: 8px; background: none; }
         .cstate { font-size: .75em; color: var(--secondary-text-color); }
-        .crow .vis:disabled { opacity: .35; }
       </style>
       <div class="ed">
-        <div><h4>Titel</h4>
-          <input type="text" data-k="title" value="">
-        </div>
+        ${sec(1, "Allgemein", `
+          ${txt("title", "Titel der Karte")}
+          ${sel("columns", "Rollos nebeneinander (Spalten)", [[0, "automatisch"], [1, "1 Spalte"], [2, "2 Spalten"], [3, "3 Spalten"], [4, "4 Spalten"]])}`)}
 
-        <div><h4>Beschriftung der Taster</h4>
-          <div class="row3">
-            <label>Auf<input type="text" data-k="label_up"></label>
-            <label>Zu<input type="text" data-k="label_down"></label>
-            <label>Stopp<input type="text" data-k="label_stop"></label>
-          </div>
-          <label class="chk" style="margin-top:8px"><input type="checkbox" data-k="show_icons"> Symbole ▲ ▼ ■ anzeigen</label>
-        </div>
+        ${sec(2, "Taster Auf / Zu", `
+          <div class="row3">${txt("label_up", "Beschriftung Auf")}${txt("label_down", "Beschriftung Zu")}${txt("label_stop", "Beschriftung Stopp")}</div>
+          ${chk("show_icons", "Symbole ▲ ▼ ■ vor der Beschriftung")}
+          ${rng("button_height", "Höhe der Taster", 36, 110, 2, "px")}
+          ${sel("button_layout", "Anordnung der Taster", [["auto", "automatisch (bei schmalem Rollo übereinander)"], ["side", "immer nebeneinander"], ["stacked", "immer übereinander"]])}`)}
 
-        <div><h4>Größe und Anordnung</h4>
-          <label>Höhe der Taster <span class="val" id="v_button_height"></span>
-            <input type="range" min="36" max="110" step="2" data-k="button_height"></label>
-          <label style="margin-top:8px">Schriftgröße <span class="val" id="v_text_scale"></span>
-            <input type="range" min="70" max="160" step="5" data-k="text_scale"></label>
-          <label style="margin-top:8px">Anordnung der Taster
-            <select data-k="button_layout">
-              <option value="auto">automatisch (bei schmalem Rollo übereinander)</option>
-              <option value="side">immer nebeneinander</option>
-              <option value="stacked">immer übereinander</option>
-            </select></label>
-          <label style="margin-top:8px">Spalten
-            <select data-k="columns">
-              <option value="0">automatisch</option><option value="1">1 Spalte</option>
-              <option value="2">2 Spalten</option><option value="3">3 Spalten</option><option value="4">4 Spalten</option>
-            </select></label>
-        </div>
+        ${sec(3, "Feste Positionen (zweite Tastenreihe)", `
+          ${chk("show_presets", "Zusätzliche Tasten für feste Positionen anzeigen")}
+          ${txt("preset_values", "Werte in % (mit Komma trennen)")}
+          <div class="hint">Standard: 25, 50, 75, 100. Die Werte folgen der Einstellung „Prozentzahl bedeutet“ unter Anzeige. Beispiel: 50 = halb offen bzw. halb zu.</div>
+          ${rng("preset_height", "Höhe dieser Tasten", 28, 90, 2, "px")}`, false)}
 
-        <div><h4>Anzeige</h4>
-          <label class="chk"><input type="checkbox" data-k="show_bar"> Balken anzeigen</label>
-          <label style="margin:6px 0">Der Balken zeigt
-            <select data-k="bar_fills">
-              <option value="open">wie weit das Rollo offen ist (offen = voll)</option>
-              <option value="closed">wie weit das Rollo zu ist (zu = voll)</option>
-            </select></label>
-          <label style="margin:6px 0">Die Prozentzahl zeigt
-            <select data-k="percent_shows">
-              <option value="open">wie weit offen (offen = 100 %)</option>
-              <option value="closed">wie weit zu (zu = 100 %)</option>
-            </select></label>
-          <label class="chk"><input type="checkbox" data-k="show_state"> Statustext anzeigen (fährt auf, offen ...)</label>
-          <label class="chk"><input type="checkbox" data-k="show_counter"> Zählerwert mit Pfeil anzeigen (aus = nur Prozentwert)</label>
-        </div>
+        ${sec(4, "Anzeige (Prozent, Balken, Status)", `
+          <div class="sub-h">Prozentzahl</div>
+          ${sel("percent_position", "Position der Prozentzahl", [["auto", "automatisch (bei schmalem Rollo unter dem Namen)"], ["right", "immer rechts neben dem Namen"], ["below", "immer unter dem Namen"], ["hidden", "ausblenden"]])}
+          ${sel("percent_shows", "Die Prozentzahl bedeutet", [["open", "wie weit offen (offen = 100 %)"], ["closed", "wie weit zu (zu = 100 %)"]])}
+          <div class="sub-h">Balken</div>
+          ${chk("show_bar", "Balken anzeigen")}
+          ${sel("bar_fills", "Der Balken zeigt", [["open", "wie weit offen (offen = voll)"], ["closed", "wie weit zu (zu = voll)"]])}
+          <div class="sub-h">Zeile unter dem Namen</div>
+          ${chk("show_state", "Statustext (fährt auf, offen ...)")}
+          ${chk("show_counter", "Zählerwert mit Pfeil (aus = nur Prozentwert)")}`)}
 
-        <div><h4>Farben</h4>
-          <div class="hint" style="margin-bottom:8px">Ohne eigene Farbe übernimmt die Karte die Farben deines Home-Assistant-Designs.</div>
-          <div id="colors"></div>
-        </div>
+        ${sec(5, "Schriftgrößen", `
+          <div class="hint">100 % ist die Standardgröße. „Alle Schriften“ wirkt auf alles zusammen, die anderen Regler nur auf ihren Teil.</div>
+          ${rng("text_scale", "Alle Schriften gemeinsam", 60, 160, 5, "%")}
+          ${rng("name_size", "Name des Rollos", 60, 200, 5, "%")}
+          ${rng("percent_size", "Prozentzahl", 60, 200, 5, "%")}
+          ${rng("info_size", "Zeile unter dem Namen (Status, Zähler)", 60, 200, 5, "%")}
+          ${rng("button_size", "Beschriftung der Taster", 60, 200, 5, "%")}`, false)}
 
-        <div><h4>Rollos: Reihenfolge, Namen, ausblenden</h4>
-          <div class="hint" style="margin-bottom:8px">Mit ▲ ▼ verschiebst du ein Rollo. Der Name darf leer bleiben (dann wird er automatisch gebildet).</div>
-          <div id="list"></div>
-        </div>
+        ${sec(6, "Farben", `
+          <div class="hint">Ohne eigene Farbe übernimmt die Karte die Farben deines Home-Assistant-Designs.</div>
+          <div id="colors"></div>`, false)}
+
+        ${sec(7, "Rollos: Reihenfolge, Namen, ausblenden", `
+          <div class="hint">Mit ▲ ▼ verschiebst du ein Rollo. Der Name darf leer bleiben (dann wird er automatisch gebildet).</div>
+          <div id="list"></div>`)}
       </div>`;
 
     // Werte setzen (per Eigenschaft, nicht per HTML, damit Sonderzeichen sicher sind)
-    const q = (k) => root.querySelector(`[data-k="${k}"]`);
-    const setVal = (k, v) => { const el = q(k); if (el.type === "checkbox") el.checked = !!v; else el.value = String(v); };
-    for (const k of ["title", "label_up", "label_down", "label_stop", "button_height", "text_scale", "columns", "bar_fills", "percent_shows", "button_layout"]) setVal(k, c[k]);
-    for (const k of ["show_icons", "show_bar", "show_counter", "show_state"]) setVal(k, c[k]);
-    const showVal = (k, unit) => { root.querySelector(`#v_${k}`).textContent = `${q(k).value} ${unit}`; };
-    showVal("button_height", "px"); showVal("text_scale", "%");
-
-    root.querySelectorAll("[data-k]").forEach((el) => {
+    const q = (k) => this.querySelector(`[data-k="${k}"]`);
+    const showVal = (el) => { const v = this.querySelector(`#v_${el.dataset.k}`); if (v) v.textContent = `${el.value} ${el.dataset.unit}`; };
+    this.querySelectorAll("[data-k]").forEach((el) => {
       const k = el.dataset.k;
+      const v = c[k];
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (k === "preset_values") el.value = parsePresets(v).join(", ");
+      else el.value = String(v ?? "");
+      if (el.type === "range") showVal(el);
       const handler = () => {
-        let v;
-        if (el.type === "checkbox") v = el.checked;
-        else if (el.type === "range" || k === "columns") v = Number(el.value);
-        else v = el.value;
-        if (k === "button_height") showVal(k, "px");
-        if (k === "text_scale") showVal(k, "%");
-        this._set(k, v);
+        let val;
+        if (el.type === "checkbox") val = el.checked;
+        else if (el.type === "range" || k === "columns") val = Number(el.value);
+        else if (k === "preset_values") { const l = parsePresets(el.value); val = l.length ? l : undefined; }
+        else val = el.value;
+        if (el.type === "range") showVal(el);
+        this._set(k, val);
       };
       el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", handler);
     });
-
     this._renderColors();
     this._renderList();
     this._built = true;
@@ -537,9 +611,7 @@ class LogoRolloCardEditor extends HTMLElement {
       input.type = "text";
       input.value = item.name || "";
       input.placeholder = logoName(this._hass, item.entity);
-      input.addEventListener("input", () => {
-        const l = this._rollos(); l[i].name = input.value.trim(); this._saveRollos(l);
-      });
+      input.addEventListener("input", () => { const l = this._rollos(); l[i].name = input.value.trim(); this._saveRollos(l); });
       const eid = document.createElement("div");
       eid.className = "eid"; eid.textContent = item.entity;
       mid.append(input, eid);
@@ -548,9 +620,7 @@ class LogoRolloCardEditor extends HTMLElement {
       vis.className = "vis";
       vis.textContent = item.hidden ? "aus" : "an";
       vis.title = "Rollo in der Karte anzeigen / ausblenden";
-      vis.addEventListener("click", () => {
-        const l = this._rollos(); l[i].hidden = !l[i].hidden; this._saveRollos(l); this._renderList();
-      });
+      vis.addEventListener("click", () => { const l = this._rollos(); l[i].hidden = !l[i].hidden; this._saveRollos(l); this._renderList(); });
       row.append(mv, mid, vis);
       box.appendChild(row);
     });
@@ -573,8 +643,8 @@ if (!window.customCards.some((c) => c.type === "logo-rollo-card")) {
   window.customCards.push({
     type: "logo-rollo-card",
     name: "LOGO! Rollos",
-    description: "Alle Rollos der Siemens-LOGO!-Integration mit Position, Richtung und zwei Tastern.",
-    preview: false,
+    description: "Alle Rollos der Siemens-LOGO!-Integration mit Position, Richtung, Tastern und festen Positionen.",
+    preview: true,
   });
 }
 console.info(`%c LOGO-ROLLO-CARD %c ${LOGO_ROLLO_CARD_VERSION} `, "color:white;background:#00695c", "color:#00695c");

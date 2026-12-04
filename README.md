@@ -237,14 +237,17 @@ Der Taster der laufenden Richtung wird zu **Stopp**.
 type: custom:logo-rollo-card
 ```
 
-**Einstellen (ohne YAML):** Beim Bearbeiten der Karte öffnet sich ein Editor mit:
-* **Titel** und **Beschriftung der Taster** (Auf / Zu / Stopp), Symbole ▲ ▼ ■ ein/aus
-* **Größe:** Höhe der Taster, Schriftgröße, Anzahl der Spalten, Anordnung der Taster (bei schmalen Rollos automatisch **übereinander**, z. B. bei zwei Rollos nebeneinander)
-* **Balken:** an/aus und ob er zeigt, *wie weit offen* oder *wie weit zu* das Rollo ist
-* **Prozentzahl:** zeigt *offen* oder *zu* als 100 %
-* **Statustext** und **Zählerwert** mit Pfeil ein/aus (beides aus = nur Prozentwert)
-* **Farben:** Balken, Balken-Hintergrund, Taster, aktiver Taster, Taster-Schrift, Hintergrund je Rollo. „Standard“ setzt die Farbe zurück
-* **Rollos:** mit ▲ ▼ **Reihenfolge ändern**, eigenen **Namen** vergeben, einzelne **ausblenden**
+**Einstellen (ohne YAML):** Beim Bearbeiten der Karte öffnet sich ein Editor mit farbig getrennten, zuklappbaren Gruppen:
+
+| Gruppe | Was du einstellst |
+|---|---|
+| **Allgemein** | Titel, Anzahl der Spalten (zwei Rollos nebeneinander: 2 Spalten) |
+| **Taster Auf / Zu** | Beschriftung (Auf / Zu / Stopp), Symbole, Höhe, Anordnung (nebeneinander oder übereinander; automatisch übereinander bei schmalen Rollos) |
+| **Feste Positionen** | Zweite Tastenreihe, z. B. 25 / 50 / 75 / 100 %. Die Werte änderst du selbst (mit Komma trennen), auch die Höhe der Tasten |
+| **Anzeige** | Position der Prozentzahl (rechts neben dem Namen, unter dem Namen, automatisch oder ausgeblendet), ob die Prozentzahl „offen“ oder „zu“ bedeutet, Balken, Statustext, Zählerwert (aus = nur Prozentwert) |
+| **Schriftgrößen** | Alle Schriften gemeinsam, außerdem getrennt: Name, Prozentzahl, Zeile unter dem Namen, Beschriftung der Taster |
+| **Farben** | Balken, Balken-Hintergrund, Taster, aktiver Taster, Taster-Schrift, Hintergrund je Rollo. „Standard“ setzt eine Farbe zurück |
+| **Rollos** | Reihenfolge mit ▲ ▼, eigener Name, einzelne Rollos ausblenden |
 
 Alles als YAML (alle Angaben sind optional):
 
@@ -252,19 +255,32 @@ Alles als YAML (alle Angaben sind optional):
 type: custom:logo-rollo-card
 title: Rollos
 columns: 0                 # 0 = automatisch, sonst 1-4
-button_height: 52          # Höhe der Taster in px
-text_scale: 100            # Schriftgröße in %
-button_layout: auto        # auto = schmal: Taster übereinander | side = nebeneinander | stacked = übereinander
+# Taster
 label_up: Auf
 label_down: Zu
 label_stop: Stopp
 show_icons: true
-show_counter: true         # Zählerwert (false = nur Prozentwert)
-show_state: true           # Statustext
+button_height: 52          # Höhe in px
+button_layout: auto        # auto | side (nebeneinander) | stacked (übereinander)
+# Feste Positionen (zweite Tastenreihe)
+show_presets: true
+preset_values: [25, 50, 75, 100]
+preset_height: 40
+# Anzeige
+percent_position: auto     # auto | right | below | hidden
+percent_shows: open        # Prozentzahl: open = offen, closed = zu
 show_bar: true
 bar_fills: open            # open = Balken zeigt "offen", closed = Balken zeigt "zu"
-percent_shows: open        # Prozentzahl: open = offen, closed = zu
-bar_color: "#4caf50"        # Farben, alle optional
+show_state: true           # Statustext
+show_counter: true         # Zählerwert (false = nur Prozentwert)
+# Schriftgrößen in % (100 = Standard)
+text_scale: 100            # alle Schriften gemeinsam
+name_size: 100             # Name des Rollos
+percent_size: 100          # Prozentzahl
+info_size: 100             # Zeile unter dem Namen
+button_size: 100           # Beschriftung der Taster
+# Farben, alle optional
+bar_color: "#4caf50"
 bar_background: "#cccccc"
 button_color: "#e0e0e0"
 button_active_color: "#ff9800"
@@ -276,6 +292,10 @@ entities:                  # leer = alle Rollos automatisch
   - entity: cover.logo2_buero_rollo
     hidden: true
 ```
+
+**Feste Positionen:** Die Werte beziehen sich auf die Einstellung „Prozentzahl bedeutet“. Steht sie auf „offen“, fährt „50 %“ auf halb offen. Steht sie auf „zu“, bedeutet „75 %“ drei Viertel zu. Die Taste der aktuell erreichten Position leuchtet.
+
+**Vorschau in der Kartenauswahl:** Die Karte zeigt dort eine Live-Vorschau mit deinen echten Rollos. Ein festes Bild kann Home Assistant für eigene Karten nicht anzeigen.
 
 **Designs (Themes):** Ohne eigene Farben nutzt die Karte die Farben des gewählten Home-Assistant-Designs (hell, dunkel oder eigenes Design).
 
