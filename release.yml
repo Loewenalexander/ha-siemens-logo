@@ -1,0 +1,29 @@
+name: Release automatisch erstellen
+
+# Läuft, wenn die Datei manifest.json (also die Versionsnummer) hochgeladen wird.
+# Legt dann ein Release mit dieser Versionsnummer an, falls es noch keins gibt.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "custom_components/siemens_logo/manifest.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('custom_components/siemens_logo/manifest.json'))['version'])")
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release $VERSION gibt es schon."
+            exit 0
+          fi
+          gh release create "$VERSION" --title "$VERSION" --generate-notes --target "$GITHUB_SHA"
