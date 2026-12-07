@@ -247,7 +247,7 @@ type: custom:logo-rollo-card
 | **Taster Auf / Zu** | Beschriftung (Auf / Zu / Stopp), Symbole, Höhe, Anordnung (nebeneinander oder übereinander; automatisch übereinander bei schmalen Rollos) |
 | **Feste Positionen** | Zweite Tastenreihe, z. B. 25 / 50 / 75 / 100 %. Die Werte änderst du selbst (mit Komma trennen), auch die Höhe der Tasten |
 | **Anzeige** | Position der Prozentzahl (rechts neben dem Namen, unter dem Namen, automatisch oder ausgeblendet), ob die Prozentzahl „offen“ oder „zu“ bedeutet, Balken, Statustext, Zählerwert (aus = nur Prozentwert) |
-| **Schriftgrößen** | Alle Schriften gemeinsam, außerdem getrennt: Name, Prozentzahl, Zeile unter dem Namen, Beschriftung der Taster |
+| **Schriftgrößen** | Alle Schriften gemeinsam, außerdem getrennt (30–300 %): Titel, Name, Prozentzahl, Statustext, Zählerwert, Auf/Zu/Stopp, Prozent-Tasten. Dazu Höhe der Taster (bis 200 px) und Dicke des Balkens |
 | **Farben** | Balken, Balken-Hintergrund, Taster, aktiver Taster, Taster-Schrift, Hintergrund je Rollo. „Standard“ setzt eine Farbe zurück |
 | **Rollos** | Reihenfolge mit ▲ ▼, eigener Name, einzelne Rollos ausblenden |
 
@@ -275,12 +275,16 @@ show_bar: true
 bar_fills: open            # open = Balken zeigt "offen", closed = Balken zeigt "zu"
 show_state: true           # Statustext
 show_counter: true         # Zählerwert (false = nur Prozentwert)
-# Schriftgrößen in % (100 = Standard)
-text_scale: 100            # alle Schriften gemeinsam
+# Schriftgrößen in % (100 = Standard, jeweils 30–300)
+text_scale: 100            # alle Schriften gemeinsam (40–250)
+title_size: 100            # Titel der Karte
 name_size: 100             # Name des Rollos
 percent_size: 100          # Prozentzahl
-info_size: 100             # Zeile unter dem Namen
-button_size: 100           # Beschriftung der Taster
+state_size: 100            # Statustext (fährt auf, offen ...)
+counter_size: 100          # Zählerwert
+button_size: 100           # Beschriftung Auf / Zu / Stopp
+preset_size: 100           # Beschriftung der Prozent-Tasten
+bar_height: 12             # Dicke des Balkens in px (2–40)
 # Farben, alle optional
 bar_color: "#4caf50"
 bar_background: "#cccccc"
@@ -371,3 +375,7 @@ logger:
 * VM-Adressen der LOGO! 0BA7/0BA8: <https://www.frickelzeugs.de/logo-programmierung/vm-adressen-der-logo/>
 * TSAP für LOGO! 0BA8 (`01.00`): ibaPDA-Dokumentation, S7-Xplorer-Modul LOGO
 * python-snap7: <https://python-snap7.readthedocs.io/>
+
+## Schnell hintereinander gedrückte Tasten
+
+Drückst du Auf, Zu, eine Prozent-Taste oder Stopp schnell nacheinander, gilt **der zuletzt gedrückte Befehl**. Ältere Befehle, die noch nicht gestartet sind, verfallen, eine laufende Positionsfahrt wird beendet. Der Taster der LOGO! wird nie von zwei Befehlen gleichzeitig gedrückt. Zwischen zwei Befehlen liegt eine kurze Wartezeit von etwa einer Viertelsekunde.
