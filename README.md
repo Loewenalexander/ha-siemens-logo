@@ -118,130 +118,248 @@ Fest eingebaute Adressen (Quelle siehe unten):
 
 ## LOGO!-Programm zum Nachbauen: Rollos mit nur einem Taster
 
-Dieses Beispiel stammt aus einer laufenden Anlage (LOGO! 8, 0BA8): ein Raum mit 1 bis 3 Rollos, **ein** Taster, ein Motor je Fenster.
-Mit diesem Programm funktioniert die Integration am besten. Du kannst es Block für Block nachbauen.
+Du hast nur **einen Taster** pro Raum und willst trotzdem Auf, Stopp und Zu? Dann baust du dieses Programm in LOGO!Soft Comfort nach.
+Es sind **15 Bausteine**, aufgeteilt in **7 kleine Bauschritte**. Jeder Bauschritt hat ein Bild, eine Liste und einen Test.
 
-![Gesamtes Programm](docs/img/logo-gesamt.png)
+> **Was dir das Programm bringt**
+> * Ein Taster macht: **Auf → Stopp → Zu → Stopp → Auf …**
+> * Home Assistant „drückt“ denselben Taster über einen Netzwerkeingang.
+> * Bis zu **3 Fenster** im Raum fahren gemeinsam.
+> * Nach einer eingestellten Zeit stoppt die LOGO! von selbst (Auto-Stopp).
+> * Ein Zähler merkt sich die **Position** (für die Prozentanzeige in Home Assistant) und setzt sich ganz oben selbst auf null (Kalibrierung).
 
-### Was das Programm kann
+> **Ehrlicher Hinweis:** Dieses Programm wurde nach dem Prinzip einer laufenden Anlage neu entworfen und in einer **Simulation** geprüft
+> (Test `tests/test_logo_programm.py`). Auf einer echten LOGO! mit Motoren wurde **diese Version noch nicht** getestet.
+> Teste deshalb zuerst in der Simulation von LOGO!Soft und danach **ohne angeschlossene Motoren** (siehe „Test“).
 
-* **Ein Taster für alles.** Jeder Tastendruck schaltet einen Schritt weiter: *Fahrt in eine Richtung → Stopp → Fahrt in die Gegenrichtung → Stopp → …*
-* **Zwei Taster in einem:** der echte Taster am Eingang der LOGO! **und** ein Netzwerkeingang, den Home Assistant „drückt“.
-* **Bis zu 3 Rollos im Raum** laufen gemeinsam (je Fenster ein Auf- und ein Zu-Ausgang, parallel geschaltet).
-* **Zeitbegrenzung:** Nach der eingestellten Zeit (im Beispiel 20 s) stoppt die LOGO! das Rollo selbst.
-* **Positionszähler:** Ein Zähler zählt mit, solange das Rollo fährt. Beim Hochfahren wird er automatisch auf 0 gesetzt (Kalibrierung).
-  Home Assistant liest den Zähler (`AM1`) und rechnet ihn in Prozent um.
+**Das Gesamtbild** (alle 15 Bausteine; zum Vergrößern anklicken):
 
-### Was du brauchst
+![Gesamtplan](docs/img/programm/gesamt.png)
 
-* LOGO! 8 (Version FS4, 0BA8) mit Relaisausgängen und LOGO!Soft Comfort auf dem PC
-* je Fenster ein Rollomotor mit **3 Adern: L auf, L zu, N** und **Endschaltern im Motor** (der Motor schaltet am oberen und unteren Anschlag selbst ab)
-* ein Taster am Eingang der LOGO! (im Beispiel `I9`)
+### 1. So funktioniert es (in 4 Sätzen)
 
-> **Sicherheit:** Arbeiten an 230 V nur durch eine Elektrofachkraft. Die Auf- und die Zu-Ader dürfen nie gleichzeitig Spannung bekommen.
-> In diesem Programm schaltet jeweils nur eine Gruppe (Auf **oder** Zu). Prüfe das nach dem Aufbau mit dem Test am Ende.
+1. Jeder Tastendruck schaltet **„Motor an“ ↔ „Motor aus“** um (Block 3 FAHRT).
+2. Nach jedem Stopp wechselt die **Richtung** (Block 5 RICHTUNG). So folgt auf Auf immer Zu und auf Zu immer Auf.
+3. **AUF** ist „Motor an und Richtung = Auf“, **ZU** ist „Motor an und Richtung = Zu“. Beide gleichzeitig ist unmöglich.
+4. Läuft der Motor länger als eingestellt, kommt von selbst ein „Tastendruck“ (Auto-Stopp). Das schützt, wenn der Motor am Anschlag selbst abgeschaltet hat.
 
-### Anschluss
+![Zeitdiagramm](docs/img/programm/zeit.png)
 
-| Was | Wohin |
-|---|---|
-| Taster | Eingang der LOGO! (im Beispiel `I9`) |
-| Ader „L auf“ der Rollomotoren | Ausgänge der Gruppe **Auf**: im Beispiel `Q5`, `Q8`, `Q9` (je Fenster einer) |
-| Ader „L zu“ der Rollomotoren | Ausgänge der Gruppe **Zu**: im Beispiel `Q6`, `Q7`, `Q12` (je Fenster einer) |
-| Ader „N“ | Neutralleiter, **nicht** über die LOGO! geschaltet |
+So liest du das Bild: **1** Zu starten, **2** Stopp, **3** Auf, **4** Stopp, **5** Zu und nicht mehr drücken: Nach 21 s stoppt der Auto-Stopp von selbst.
+**6** Auf bis ganz oben: Der Zähler wird bei 100 neu gesetzt. Grüne Linie = der Zähler (`AM1`).
 
-Hast du nur 1 oder 2 Fenster, lässt du die übrigen Ausgänge einfach weg. Die Ausgänge einer Gruppe hängen am selben Block.
+### 2. Das brauchst du
 
-### Programm in 6 Schritten
+* LOGO! 8 (0BA8) mit Relaisausgängen und **LOGO!Soft Comfort** (ab Version 8.1, sonst gibt es keine Netzwerkeingänge)
+* je Fenster ein Rollomotor mit **3 Adern: L auf, L zu, N** und **Endschaltern im Motor** (der Motor schaltet oben und unten selbst ab)
+* **1 Taster** am LOGO!-Eingang (im Beispiel `I1`)
+* eine **Stoppuhr** (Handy reicht)
 
-**Schritt 1 – Taster zusammenführen** (`B111`, ODER)
-Lege den Eingang `I9` (Taster) und einen **Netzwerkeingang** (im Beispiel `NI6` mit VM-Adresse `V10.0`) an.
-Beide gehen auf ein **ODER** (`B111`). Ein Druck am Taster **oder** der Impuls aus Home Assistant löst dasselbe aus.
-Die VM-Adresse des Netzwerkeingangs trägst du später in Home Assistant als Taster ein.
+> **Sicherheit:** Arbeiten an 230 V nur durch eine Elektrofachkraft. „L auf“ und „L zu“ dürfen **nie gleichzeitig** Spannung bekommen.
+> Das Programm verhindert das (AUF und ZU schließen sich aus). Prüfe es trotzdem beim Test.
 
-**Schritt 2 – Sammel-ODER** (`B082`, ODER)
-`B082` bekommt den Ausgang von `B111` und zusätzlich den **Auto-Stopp** aus Schritt 5 (`B083`).
-Sein Ausgang ist der „Tastendruck“ für die Schrittfolge. Der Auto-Stopp wirkt also wie ein weiterer Tastendruck.
+**Anschluss** (je ein Auf- und ein Zu-Ausgang pro Fenster):
 
-**Schritt 3 – Schrittfolge: vier Auf-/Ab-Zähler und vier Merker**
-
-![Schrittfolge](docs/img/logo-schrittfolge.png)
-
-Es werden vier **Auf-/Ab-Zähler** gebraucht, jeder mit einem **Merker** am Ausgang. Alle haben Startwert 0 und **Remanenz aus**
-(nach einem Stromausfall beginnt die Folge neu).
-
-| Zähler | Zählt | Richtung (Dir) | Einschalten / Ausschalten | Merker |
-|---|---|---|---|---|
-| `B072` | jeden Impuls von `B082` | `B073` = UND aus Impuls von `B082` und `M22` | an bei 1, aus bei 3 | `M22` |
-| `B071` | jeden Impuls von `B082` | `B074` = UND aus Impuls von `B082` und `M32` | an bei 3, aus bei 4 | `M32` |
-| `B075` | jede Flanke von `M22` | `B076` = UND aus `M22` und `M23` | an bei 1, aus bei 3 | `M23` |
-| `B077` | jede Flanke von `M32` | `B078` = UND aus `M32` und `M24` | an bei 1, aus bei 3 | `M24` |
-
-So entsteht die Folge. Jeder Tastendruck schaltet einen Schritt weiter, nach vier Schritten beginnt sie von vorn:
-
-| Schritt | Gruppe **Auf** (`B079` = `M22` UND `M23`) | Gruppe **Zu** (`B080` = `M32` UND `M24`) |
+| Fenster | L auf an | L zu an |
 |---|---|---|
-| 1 | **an** | aus |
-| 2 | aus (Stopp) | aus |
-| 3 | aus | **an** |
-| 4 | aus (Stopp) | aus |
+| 1 | `Q1` | `Q2` |
+| 2 | `Q3` | `Q4` |
+| 3 | `Q5` | `Q6` |
 
-Bei welchem Schritt die Folge nach dem Einschalten der LOGO! steht, hängt vom Zustand der Zähler ab. Wichtig ist nur die Reihenfolge:
-Fahrt in eine Richtung, Stopp, Fahrt in die Gegenrichtung, Stopp. Home Assistant erkennt die aktuelle Richtung selbst.
+`N` kommt direkt vom Neutralleiter, **nicht** über die LOGO!. Hast du nur 1 oder 2 Fenster, lässt du die übrigen Ausgänge weg.
+`Q5` und `Q6` gibt es nur mit einem **Erweiterungsmodul** (die LOGO! hat 4 Ausgänge).
 
-**Schritt 4 – Ausgänge**
+### 3. Zeiten messen (5 Minuten, einmal pro Raum)
 
-![Ausgänge](docs/img/logo-ausgaenge.png)
+Miss mit der Stoppuhr, wie lange das Rollo für die **ganze** Strecke braucht. Dann rechnest du die Werte aus der Tabelle aus.
 
-* `B079` (UND mit `M22` und `M23`) schaltet die Ausgänge der Gruppe **Auf**: `Q5`, `Q8`, `Q9`.
-* `B080` (UND mit `M32` und `M24`) schaltet die Ausgänge der Gruppe **Zu**: `Q6`, `Q7`, `Q12`.
-
-**Schritt 5 – Zeitbegrenzung** (`B084`, `B081`, `B083`)
-
-![Zeitbegrenzung](docs/img/logo-zeit.png)
-
-* `B081` (ODER) ist an, sobald **irgendein** Motorausgang an ist (Gruppe Auf oder Zu).
-* `B084` ist ein Zeitglied. Der Taster (`B111`) startet es, im Beispiel mit **20 s**.
-* `B083` (UND) verknüpft `B084` mit `B081`. Läuft nach Ablauf der Zeit noch ein Motor, gibt `B083` einen Impuls auf `B082` (Schritt 2).
-  Das wirkt wie ein weiterer Tastendruck: Das Rollo **stoppt**.
-* **Zeit messen:** Stoppe, wie lange dein Rollo für die längste Fahrt braucht, und trage die Zeit **etwas länger** ein.
-  Ist die Zeit **zu kurz**, schaltet die LOGO! das Rollo ab, **bevor** es am Anschlag ist. Der Motor schaltet am Anschlag über seinen Endschalter selbst ab.
-
-**Schritt 6 – Position zählen und Kalibrierung**
-
-![Positionszähler](docs/img/logo-zaehler.png)
-
-* Zwei **Taktgeber** (`B113` für Auf, `B115` für Zu) erzeugen Zählimpulse, **solange der jeweilige Ausgang an ist**
-  (`B113` wird vom Ausgang `Q8` freigegeben, `B115` von `Q6`). Im Beispiel sind beide gleich eingestellt (Zeiten `00:01 s` und `00:50 s`, abgelesen vom Plan). Passe sie so an, dass der Zähler für deine Fahrzeit sinnvoll hochzählt.
-* `B116` (ODER) führt beide Taktgeber zusammen auf den Eingang `Cnt` des **Auf-/Ab-Zählers** `B114`.
-* Die Richtung (`Dir`) kommt vom Taktgeber der Gruppe Auf (`B113`). Beim Hochfahren zählt der Zähler also in die andere Richtung als beim Herunterfahren.
-* **Kalibrierung:** `B117` ist eine Zeitfunktion (im Beispiel **20 s**), gestartet vom Ausgang `Q8` (Gruppe Auf).
-  Läuft das Rollo so lange nach oben, setzt `B117` den Zähler `B114` über `R` auf **0**.
-  So stimmt die Position immer wieder, auch wenn das Hochfahren etwas länger oder kürzer dauert als das Herunterfahren.
-* Ein **Analog-Multiplexer** (`B112`) gibt den Zählerstand von `B114` an den **Analogmerker `AM1`** aus.
-  `AM1` hat die VM-Adresse `VW1118`. Diese Adresse liest Home Assistant.
-
-### Verbindung zu Home Assistant
-
-Wie du das Rollo einrichtest, steht im Kapitel [Rollo einrichten](#rollo-einrichten-mit-positionsanzeige--schritt-für-schritt-für-einsteiger).
-Für dieses Beispielprogramm trägst du ein:
-
-| Feld in Home Assistant | Wert im Beispiel |
+| Messung | Beispiel |
 |---|---|
-| Taster | die VM-Adresse deines Netzwerkeingangs, im Beispiel `V10.0` |
-| Ab-Taster | leer lassen (Einzeltaster-Modus) |
-| Zähler | `AM1` bzw. `VW1118` |
-| Ausgang Auf (Rückmeldung) | `Q8` (oder der Auf-Ausgang des jeweiligen Fensters) |
-| Ausgang Ab (Rückmeldung) | `Q6` (oder der Zu-Ausgang des jeweiligen Fensters) |
-| Zählerwert „ganz zu“ / „ganz auf“ | Werte, die du am Anschlag **abliest** (siehe „Werte des Zählers herausfinden“) |
+| **Tu** = ganz unten → ganz oben (Auf) | 18 s |
+| **Td** = ganz oben → ganz unten (Zu) | 16 s |
 
-### Funktionstest nach dem Aufbau
+| Einstellung | Rechnung | Beispiel |
+|---|---|---|
+| Auto-Stopp-Zeit | längere Fahrzeit + 3 s | 18 + 3 = **21 s** |
+| Kalibrier-Zeit | Tu + 1 s (muss **kleiner** als Auto-Stopp sein) | 18 + 1 = **19 s** |
+| Takt Auf (`TH` und `TL`, beide gleich) | Tu ÷ 40 | 18 ÷ 40 = **0,45 s** |
+| Takt Zu (`TH` und `TL`, beide gleich) | Td ÷ 40 | 16 ÷ 40 = **0,40 s** |
 
-1. LOGO! in **RUN**. Taster drücken: Das Rollo fährt in eine Richtung. Nochmal drücken: Es stoppt.
-2. Nochmal: Es fährt in die **Gegenrichtung**. Nochmal: Es stoppt.
-3. Fahre das Rollo ganz nach oben. Der Zähler (`AM1`) muss danach **0** zeigen (Kalibrierung).
-4. Fahre es ganz nach unten und lies den Zählerwert ab. Das ist dein Wert für „ganz zu“.
-5. Prüfe, dass **nie** Auf- und Zu-Ausgang gleichzeitig an sind.
+* **Auto-Stopp zu kurz?** Dann schaltet die LOGO! das Rollo ab, **bevor** es am Anschlag ist. Lieber etwas länger einstellen.
+* Warum „÷ 40“? Der Zähler soll bei einer ganzen Fahrt genau **20 Schritte** zählen. Ein Schritt besteht aus `TH` + `TL`, also: Fahrzeit ÷ 20 ÷ 2.
+* Ist deine Fahrzeit **kürzer als 12 s**, wird der Takt zu schnell (der Zähler schafft nur etwa 4 Zählungen pro Sekunde). Rechne dann mit **÷ 20** und
+  trage beim Zähler `Ein = Aus = 110` ein (10 statt 20 Schritte). In Home Assistant ist „ganz zu“ dann ebenfalls `110`.
+
+### 4. Alle Bausteine auf einen Blick
+
+LOGO!Soft vergibt eigene Nummern (`B001` …). Die Nummern **1 bis 15** hier sind nur zum Wiederfinden in den Bildern und im Text.
+Die Bausteine findest du in LOGO!Soft in den Listen **Grundfunktionen** (UND, ODER, NICHT) und **Sonderfunktionen** (alle anderen).
+
+| Nr. | Name | Baustein | Einstellung |
+|---|---|---|---|
+| 1 | TASTE | ODER | – |
+| 2 | IMPULS | ODER | – |
+| 3 | FAHRT | Stromstoßrelais | Remanenz **aus** |
+| 4 | NICHT | NICHT | – |
+| 5 | RICHTUNG | Stromstoßrelais | Remanenz **aus** |
+| 6 | AUF | UND | 2. Eingang **negiert** |
+| 7 | ZU | UND | – |
+| 8 | AUTO-STOPP | Einschaltverzögerung | T = Auto-Stopp-Zeit (21 s) |
+| 9 | TAKT AUF | Asynchroner Impulsgeber | TH = TL = Tu ÷ 40 (0,45 s) |
+| 10 | ZU ZÄHLEN | UND | 2. Eingang **negiert** |
+| 11 | TAKT ZU | Asynchroner Impulsgeber | TH = TL = Td ÷ 40 (0,40 s) |
+| 12 | TAKT | ODER | – |
+| 13 | KALIBRIEREN | Einschaltverzögerung | T = Tu + 1 s (19 s) |
+| 14 | ZÄHLER | Vor-/Rückwärtszähler | Start **100**, Ein = Aus = **120**, Remanenz **aus** |
+| 15 | AUSGABE | Analog-Multiplexer | En = `hi`, S1 = S2 = `lo`, V1 = Zählerstand von Block 14 |
+
+Dazu kommen die Ein- und Ausgänge: `I1` (Taster), `NI1` (Netzwerkeingang), `Q1` bis `Q6` und der Analogmerker `AM1`.
+
+**So gehst du vor:** Baue die Bauschritte **nacheinander** und teste nach jedem. Die **Bauschritte 1 bis 4** (Teil A) bringen schon die Rollos zum Fahren.
+Die **Bauschritte 5 bis 7** (Teil B) melden die **Position** an Home Assistant. Ohne sie weiß Home Assistant nicht, wo das Rollo steht. **Baue alle 7 Bauschritte.**
+
+### Teil A – Rollo fahren
+
+#### Bauschritt 1: Taster
+
+![Bauschritt 1](docs/img/programm/schritt1.png)
+
+1. Lege den Eingang **`I1`** an (dein Taster).
+2. Lege einen **Netzwerkeingang `NI1`** an und weise ihm eine **VM-Adresse** zu, im Beispiel **`V10.0`** (siehe Schritt 1, Punkt 3, weiter oben). Diese Adresse trägst du später in Home Assistant als Taster ein.
+3. Lege einen **ODER**-Baustein an (Block **1 TASTE**).
+4. Verbinde `I1` mit Eingang 1 und `NI1` mit Eingang 2.
+
+**Test:** Klicke in der Simulation `I1` an: Der Ausgang von Block 1 wird 1. Dasselbe passiert bei `NI1`.
+
+#### Bauschritt 2: „Fährt es?“ und „Richtung“
+
+![Bauschritt 2](docs/img/programm/schritt2.png)
+
+1. Lege **Block 2 IMPULS** an: ein **ODER**. Verbinde den Ausgang von Block 1 mit Eingang 1. Eingang 2 bleibt vorerst frei.
+2. Lege **Block 3 FAHRT** an: ein **Stromstoßrelais**, Remanenz **aus**. Verbinde Block 2 mit **`Trg`**. `S` und `R` bleiben frei.
+3. Lege **Block 4 NICHT** an. Verbinde Block 3 mit seinem Eingang.
+4. Lege **Block 5 RICHTUNG** an: ein zweites **Stromstoßrelais**, Remanenz **aus**. Verbinde Block 4 mit **`Trg`**. `S` und `R` bleiben frei.
+
+*Gedankenstütze:* Das Stromstoßrelais wechselt bei **jedem Impuls** seinen Zustand (Handbuch: bei jedem Wechsel von 0 nach 1 an `Trg`).
+Block 3 sagt also „Motor läuft: ja/nein“. Block 4 dreht das Signal um. Wenn der Motor **ausgeht**, wird Block 4 **an**, und genau das schaltet Block 5 um.
+
+**Test:** Klicke `I1`: Block 3 wird 1. Nochmal: Block 3 wird 0 **und** Block 5 wechselt seinen Zustand.
+
+#### Bauschritt 3: Ausgänge
+
+![Bauschritt 3](docs/img/programm/schritt3.png)
+
+1. Lege **Block 6 AUF** an: ein **UND**. Eingang 1 = Block 3. Eingang 2 = Block 5, aber **negiert** (Kringel am Eingang; Rechtsklick auf den Anschluss → negieren. Alternativ schaltest du einen NICHT-Baustein davor).
+2. Lege **Block 7 ZU** an: ein **UND**. Eingang 1 = Block 3. Eingang 2 = Block 5 (nicht negiert).
+3. Lege die Ausgänge an: **`Q1`, `Q3`, `Q5`** an Block 6 (Auf). **`Q2`, `Q4`, `Q6`** an Block 7 (Zu). Nur so viele, wie du Fenster hast.
+
+**Test:** Klicke `I1` mehrmals. Es muss kommen: Auf (`Q1`) → alles aus → Zu (`Q2`) → alles aus → Auf …
+Gleich nach dem Einschalten kann die erste Fahrt auch Zu sein. Wichtig ist nur: Auf und Zu wechseln sich ab und sind **nie gleichzeitig** an.
+
+#### Bauschritt 4: Auto-Stopp
+
+![Bauschritt 4](docs/img/programm/schritt4.png)
+
+1. Lege **Block 8 AUTO-STOPP** an: eine **Einschaltverzögerung**, `T` = deine **Auto-Stopp-Zeit** (Beispiel 21 s). `R` bleibt frei.
+2. Verbinde Block 3 (FAHRT) mit **`Trg`**.
+3. Verbinde den Ausgang von Block 8 mit **Eingang 2 von Block 2 IMPULS**. Das ist die einzige „Schleife“ im Programm (orange im Bild).
+
+Jetzt ist Teil A fertig: Die Rollos fahren. Läuft der Motor länger als 21 s, kommt von selbst ein „Tastendruck“, und das Rollo stoppt.
+
+**Test:** `I1` einmal klicken und **nichts mehr tun**: Nach 21 s gehen die Ausgänge aus. Beim nächsten Klick fährt das Rollo in die **Gegenrichtung**.
+
+### Teil B – Position melden
+
+#### Bauschritt 5: Takt zum Zählen
+
+![Bauschritt 5](docs/img/programm/schritt5.png)
+
+1. **Block 9 TAKT AUF:** ein **Asynchroner Impulsgeber**. `En` = Block 6 (AUF). `Inv` frei. `TH` = `TL` = Tu ÷ 40 (Beispiel 0,45 s).
+2. **Block 10 ZU ZÄHLEN:** ein **UND**. Eingang 1 = Block 7 (ZU). Eingang 2 = Ausgang von Block 14, **negiert** (die Leitung ziehst du in Bauschritt 6).
+3. **Block 11 TAKT ZU:** ein **Asynchroner Impulsgeber**. `En` = Block 10. `Inv` frei. `TH` = `TL` = Td ÷ 40 (Beispiel 0,40 s).
+4. **Block 12 TAKT:** ein **ODER**. Eingang 1 = Block 9, Eingang 2 = Block 11.
+
+*Gedankenstütze:* Solange das Rollo fährt, tickt ein Takt. Die Takte sind so eingestellt, dass eine **ganze Fahrt genau 20 Ticks** ergibt.
+Block 10 stoppt den Takt beim Zufahren, wenn der Zähler „voll“ ist. So zählt der Zähler am unteren Anschlag nicht weiter, falls der Auto-Stopp noch läuft.
+
+#### Bauschritt 6: Zähler und Kalibrierung
+
+![Bauschritt 6](docs/img/programm/schritt6.png)
+
+1. **Block 13 KALIBRIEREN:** eine **Einschaltverzögerung**, `T` = Tu + 1 s (Beispiel 19 s). `Trg` = Block 6 (AUF). `R` frei.
+2. **Block 14 ZÄHLER:** ein **Vor-/Rückwärtszähler**. Einstellungen: Startwert **100**, `Ein` = **120**, `Aus` = **120**, Remanenz **aus**.
+   * `Cnt` = Block 12 (TAKT)
+   * `Dir` = Block 6 (AUF)
+   * `R` = Block 13 (KALIBRIEREN)
+3. Verbinde den Ausgang **Q von Block 14** mit dem negierten Eingang 2 von Block 10 (aus Bauschritt 5). Das ist die zweite orange Leitung.
+
+*Gedankenstütze:* `Dir = 0` zählt **vorwärts**, `Dir = 1` zählt **rückwärts** (Handbuch). Beim **Zufahren** steigt der Zähler von 100 auf 120, beim **Auffahren** sinkt er von 120 auf 100.
+Fährt das Rollo **länger als Tu + 1 s** nach oben, ist es sicher ganz oben. Dann setzt Block 13 den Zähler wieder auf **100** (Kalibrierung).
+Der Startwert 100 (statt 0) sorgt dafür, dass der Zähler nie unter 0 fällt.
+
+#### Bauschritt 7: Zählerstand für Home Assistant
+
+![Bauschritt 7](docs/img/programm/schritt7.png)
+
+1. **Block 15 AUSGABE:** ein **Analog-Multiplexer**. `En` = Konstante **`hi`**, `S1` = **`lo`**, `S2` = **`lo`**.
+2. Beim Parameter **`V1`** gibst du keine Zahl ein, sondern wählst den **Aktualwert von Block 14 (ZÄHLER)** (Handbuch: Die Werte V1 bis V4 können auch Aktualwerte anderer Funktionen sein).
+3. Lege den **Analogmerker `AM1`** an und verbinde den Ausgang von Block 15 damit.
+
+`AM1` hat die VM-Adresse `VW1118`. Diese Adresse liest Home Assistant.
+
+**Test:** In der Simulation steigt `AM1` beim Zufahren von 100 auf 120 und sinkt beim Auffahren auf 100.
+
+### Zum Schluss: Vergleiche mit dem Gesamtplan
+
+Wenn alles gebaut ist, sollte dein Plan so aussehen wie das **Gesamtbild** am Anfang dieses Kapitels. Hier ist es in zwei größeren Hälften.
+Gleiche Namen mit Pfeil im Bild sind in LOGO!Soft normale Leitungen (oder Konnektoren).
+
+![Teil A – Rollo fahren](docs/img/programm/teil_a.png)
+
+![Teil B – Position melden](docs/img/programm/teil_b.png)
+
+### Test mit der echten LOGO!
+
+1. **Erst ohne Motoren:** Klemme „L auf“ und „L zu“ ab. Programm in die LOGO! übertragen, **RUN**.
+2. Taster drücken: Ein Ausgang schaltet ein (Relais klickt). Nochmal: aus. Nochmal: der **andere** Ausgang.
+3. Prüfe mit dem Messgerät, dass **nie** „L auf“ und „L zu“ gleichzeitig Spannung haben (nur Elektrofachkraft).
+4. Klemme die Motoren wieder an. Taster drücken: Das Rollo muss in die erwartete Richtung fahren. Wenn nicht, vertausche „L auf“ und „L zu“ am Motor.
+5. Fahre ganz nach oben und warte, bis die LOGO! von selbst stoppt. `AM1` muss **100** zeigen.
+6. Fahre ganz nach unten. `AM1` muss **etwa 120** zeigen. Ist es deutlich anders: Takt-Zeiten (Bauschritt 5) prüfen.
+
+### In Home Assistant eintragen
+
+Wie du das Rollo anlegst, steht im Kapitel [Rollo einrichten](#rollo-einrichten-mit-positionsanzeige--schritt-für-schritt-für-einsteiger).
+Für dieses Programm trägst du ein. Du legst **ein** Rollo für den **ganzen Raum** an, denn alle Fenster fahren gemeinsam:
+
+| Feld in Home Assistant | Wert |
+|---|---|
+| Taster | `V10.0` (der Netzwerkeingang `NI1`) |
+| Ab-Taster | **leer lassen** (ein Taster für alles) |
+| Adresse des Zählers | `AM1` oder `VW1118` |
+| Zählerwert bei ganz zu | `120` |
+| Zählerwert bei ganz auf | `100` |
+| Ausgang „fährt auf“ | `Q1` |
+| Ausgang „fährt zu“ | `Q2` |
+
+### Wenn etwas nicht klappt
+
+| Problem | Wahrscheinliche Ursache | Was tun |
+|---|---|---|
+| Rollo fährt, stoppt aber nie | Block 8 nicht mit Block 2 verbunden | Bauschritt 4 prüfen |
+| Fährt immer in dieselbe Richtung | Block 4 nicht an Block 3 oder `Trg` von Block 5 falsch | Bauschritt 2 prüfen |
+| Ausgang schaltet beim Tastendruck zweimal | Remanenz oder `Trg` falsch angeschlossen (z. B. `S` statt `Trg`) | Beide Stromstoßrelais prüfen |
+| Rollo stoppt, **bevor** es am Anschlag ist | Auto-Stopp-Zeit zu kurz | Zeit verlängern (Bauschritt 4) |
+| Zähler zeigt oben nicht 100 | Kalibrier-Zeit zu lang, oder das Rollo war nie lange genug auf Auf | Einmal ganz hochfahren und bis zum Auto-Stopp warten, ggf. Zeit prüfen |
+| Zähler zählt zu schnell oder zu langsam | Takt-Zeiten stimmen nicht zur Fahrzeit | Bauschritt 5 und Zeiten (Abschnitt 3) prüfen |
+| `AM1` bleibt 0 | `En` von Block 15 nicht auf `hi` | Bauschritt 7 prüfen |
+
+**Grenzen (bitte kennen):**
+* Nach dem **Einschalten** der LOGO! kann die erste Fahrt Auf oder Zu sein (das hängt vom Startzustand ab). Danach wechseln sich Auf und Zu strikt ab.
+* Stoppst du ein Rollo **von Hand** oben, kurz **bevor** die Kalibrier-Zeit abgelaufen ist, kann der Zähler um ein paar Schritte falsch stehen.
+  Beim nächsten ganzen Auffahren (Auto-Stopp abwarten) stimmt er wieder.
+* Es gibt **keine Pause** zwischen Stopp und Gegenrichtung. Motoren, die eine Wendepause brauchen, brauchen hier einen zusätzlichen Baustein.
+* Abweichung der Positionsanzeige bei Teilfahrten: im Test höchstens 2 Schritte (10 %).
 
 ---
 
@@ -483,6 +601,9 @@ logger:
 * Geprüft wurde mit einer **simulierten LOGO!** (snap7-Server): Einrichtung, Wertverwaltung, Lesen, Schalten, Taster,
   Zahleneingabe, Entladen (`pytest` im Ordner `tests`). **Gegen echte Hardware wurde nicht getestet** – die TSAP-Werte
   hängen von der Konfiguration deiner LOGO! ab.
+* Das LOGO!-Beispielprogramm (Kapitel „LOGO!-Programm zum Nachbauen“) wurde in einer eigenen Simulation geprüft
+  (`tests/test_logo_programm.py`). Die Pläne in `docs/img/programm` werden aus derselben Bausteinliste gezeichnet
+  (`docs/logo_programm/zeichnen.py`). Echte LOGO!-Hardware: **nicht getestet**.
 
 ## Quellen
 
@@ -490,6 +611,7 @@ logger:
 * VM-Adressen der LOGO! 0BA7/0BA8: <https://www.frickelzeugs.de/logo-programmierung/vm-adressen-der-logo/>
 * TSAP für LOGO! 0BA8 (`01.00`): ibaPDA-Dokumentation, S7-Xplorer-Modul LOGO
 * python-snap7: <https://python-snap7.readthedocs.io/>
+* LOGO! Systemhandbuch (Stromstoßrelais, Vor-/Rückwärtszähler, Einschaltverzögerung, Asynchroner Impulsgeber, Analog-Multiplexer): Siemens, A5E33039696 (LOGO! 8): <https://cache.industry.siemens.com/dl/files/732/109974732/att_1298490/v1/logo_system_manual_de-DE_de-DE.pdf>
 
 ## Schnell hintereinander gedrückte Tasten
 

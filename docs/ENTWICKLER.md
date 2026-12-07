@@ -29,3 +29,11 @@ hacs.json  README.md  pytest.ini  dashboard_beispiel.yaml
 pip install pytest pytest-asyncio pytest-homeassistant-custom-component python-snap7
 pytest
 ```
+
+## LOGO!-Beispielprogramm (Pläne und Simulation)
+
+* `docs/logo_programm/modell.py` enthält die **Bausteinliste** (Netzliste) und einen Simulator.
+* `docs/logo_programm/zeichnen.py` zeichnet daraus alle Pläne nach `docs/img/programm/` (braucht Playwright mit Chromium):
+  `python docs/logo_programm/zeichnen.py`
+* `tests/test_logo_programm.py` prüft die Logik (Schrittfolge, Auto-Stopp, Zähler, Kalibrierung, nie Auf und Zu gleichzeitig).
+* Ändert sich ein Baustein oder eine Zeit, ändere sie in `modell.py` und zeichne die Bilder neu. Die Zahlen in der README (Zeiten, Startwert) müssen dazu passen.
