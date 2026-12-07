@@ -33,12 +33,16 @@
  *   text_scale: 100             # alle Schriften gemeinsam
  *   name_size: 100              # Name des Rollos
  *   percent_size: 100           # Prozentzahl
- *   info_size: 100              # Statuszeile (fährt auf, Zähler ...)
- *   button_size: 100            # Beschriftung der Taster
+ *   state_size: 100             # Statustext (fährt auf, offen ...)
+ *   counter_size: 100           # Zählerwert mit Pfeil
+ *   button_size: 100            # Beschriftung der Taster Auf / Zu
+ *   preset_size: 100            # Beschriftung der Prozent-Tasten
+ *   title_size: 100             # Titel der Karte
+ *   bar_height: 12              # Dicke des Balkens in px
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.6.2";
+const LOGO_ROLLO_CARD_VERSION = "1.7.0";
 
 const DEFAULTS = {
   title: "Rollos",
@@ -62,8 +66,12 @@ const DEFAULTS = {
   text_scale: 100,
   name_size: 100,
   percent_size: 100,
-  info_size: 100,
+  state_size: 100,
+  counter_size: 100,
   button_size: 100,
+  preset_size: 100,
+  title_size: 100,
+  bar_height: 12,
 };
 
 const COLOR_KEYS = [
@@ -130,6 +138,11 @@ class LogoRolloCard extends HTMLElement {
       throw new Error("'entities' muss eine Liste sein");
     }
     this._config = { ...DEFAULTS, ...config };
+    // alte Einstellung info_size gilt weiter für Status und Zähler
+    if (config.info_size !== undefined) {
+      if (config.state_size === undefined) this._config.state_size = config.info_size;
+      if (config.counter_size === undefined) this._config.counter_size = config.info_size;
+    }
     this._built = false;
     this._key = null;
     this._rows = new Map();
@@ -172,7 +185,7 @@ class LogoRolloCard extends HTMLElement {
     root.innerHTML = `
       <style>
         ha-card { padding: 12px 12px 4px; color: var(--primary-text-color, #212121); }
-        .title { font-size: 1.2em; font-weight: 500; padding: 2px 4px 10px; }
+        .title { font-size: 1.2em; /* Größe über title_size */ font-weight: 500; padding: 2px 4px 10px; }
         .grid { display: grid; gap: 12px; padding-bottom: 8px;
                 grid-template-columns: ${cols ? `repeat(${cols}, minmax(0, 1fr))` : "repeat(auto-fill, minmax(260px, 1fr))"}; }
 
@@ -184,9 +197,10 @@ class LogoRolloCard extends HTMLElement {
         .name { font-size: calc(1.05em * var(--f-name, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
         .pct { font-size: calc(1.3em * var(--f-pct, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .sub { display: flex; justify-content: space-between; gap: 8px; color: var(--secondary-text-color, #666);
-               font-size: calc(.85em * var(--f-info, 1)); min-height: 1.3em; margin-top: 2px; }
+               font-size: .85em; min-height: 1.3em; margin-top: 2px; align-items: baseline; }
         .sub span { min-width: 0; }
-        .counter { white-space: nowrap; }
+        .state { font-size: calc(1em * var(--f-state, 1)); }
+        .counter { white-space: nowrap; font-size: calc(1em * var(--f-counter, 1)); }
 
         /* Prozentzahl: rechts neben dem Namen (Standard) oder in eigener Zeile unter dem Namen */
         .pp-below .head { flex-direction: column; align-items: flex-start; gap: 0; }
@@ -197,8 +211,8 @@ class LogoRolloCard extends HTMLElement {
         }
         .pp-hidden .pct { display: none; }
 
-        .bar { position: relative; height: 12px; border-radius: 6px; background: var(--lr-bar-bg, var(--divider-color, #e0e0e0)); margin: 8px 0 10px; overflow: hidden; }
-        .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--lr-bar, var(--primary-color, #03a9f4)); border-radius: 6px; transition: width .4s ease; }
+        .bar { position: relative; height: var(--lr-bar-h, 12px); border-radius: calc(var(--lr-bar-h, 12px) / 2); background: var(--lr-bar-bg, var(--divider-color, #e0e0e0)); margin: 8px 0 10px; overflow: hidden; }
+        .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--lr-bar, var(--primary-color, #03a9f4)); border-radius: calc(var(--lr-bar-h, 12px) / 2); transition: width .4s ease; }
         .bar.moving .fill { background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 8px, transparent 8px 16px); background-color: var(--lr-bar, var(--primary-color, #03a9f4)); }
         .nobar .bar { display: none; }
         .nobar .btnwrap { margin-top: 10px; }
@@ -219,11 +233,11 @@ class LogoRolloCard extends HTMLElement {
         button:disabled { opacity: .4; cursor: default; }
 
         .presets { display: grid; grid-template-columns: repeat(${Math.max(1, Math.min(4, parsePresets(c.preset_values).length))}, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-        .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-btn, 1)); border-radius: 10px; padding: 0 2px; }
+        .presets button { min-height: ${Number(c.preset_height) || 40}px; font-size: calc(.95em * var(--f-preset, 1)); border-radius: 10px; padding: 0 2px; }
         @container (max-width: 240px) { .presets button { font-size: calc(.85em * var(--f-btn, 1)); } }
         @container (max-width: 200px) { .presets .u { display: none; } }
-        @container (max-width: 150px) { .presets { gap: 4px; } .presets button { font-size: calc(.75em * var(--f-btn, 1)); } }
-        @container (max-width: 125px) { .presets { gap: 3px; } .presets button { font-size: calc(.68em * var(--f-btn, 1)); padding: 0; } }
+        @container (max-width: 150px) { .presets { gap: 4px; } .presets button { font-size: calc(.8em * var(--f-preset, 1)); } }
+        @container (max-width: 125px) { .presets { gap: 3px; } .presets button { font-size: calc(.72em * var(--f-preset, 1)); padding: 0; } }
         .presets button { text-overflow: clip; }
         .presets.nounit .u { display: none; }
 
@@ -235,14 +249,20 @@ class LogoRolloCard extends HTMLElement {
         <div class="grid"></div>
       </ha-card>`;
     const titleEl = root.querySelector(".title");
-    if (titleEl) titleEl.textContent = c.title;
+    if (titleEl) {
+      titleEl.textContent = c.title;
+      titleEl.style.fontSize = `${(1.2 * (Number(c.title_size) || 100)) / 100}em`;
+    }
     this._grid = root.querySelector(".grid");
     const g = this._grid.style;
     const pc = (v) => String((Number(v) || 100) / 100);
     g.setProperty("--s", pc(c.text_scale));
     g.setProperty("--f-name", pc(c.name_size));
     g.setProperty("--f-pct", pc(c.percent_size));
-    g.setProperty("--f-info", pc(c.info_size));
+    g.setProperty("--f-state", pc(c.state_size));
+    g.setProperty("--f-counter", pc(c.counter_size));
+    g.setProperty("--f-preset", pc(c.preset_size));
+    g.setProperty("--lr-bar-h", `${Math.max(2, Number(c.bar_height) || 12)}px`);
     g.setProperty("--f-btn", pc(c.button_size));
     const set = (v, val) => { if (val) g.setProperty(v, val); };
     set("--lr-bar", c.bar_color);
@@ -418,6 +438,11 @@ class LogoRolloCard extends HTMLElement {
 class LogoRolloCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { ...config };
+    if (config.info_size !== undefined) { // alte Einstellung übernehmen
+      if (config.state_size === undefined) this._config.state_size = config.info_size;
+      if (config.counter_size === undefined) this._config.counter_size = config.info_size;
+      delete this._config.info_size;
+    }
     const sig = JSON.stringify(config);
     if (this._built && sig === this._lastSig) return; // eigene Änderung, nicht neu aufbauen
     this._lastSig = sig;
@@ -507,7 +532,7 @@ class LogoRolloCardEditor extends HTMLElement {
         ${sec(2, "Taster Auf / Zu", `
           <div class="row3">${txt("label_up", "Beschriftung Auf")}${txt("label_down", "Beschriftung Zu")}${txt("label_stop", "Beschriftung Stopp")}</div>
           ${chk("show_icons", "Symbole ▲ ▼ ■ vor der Beschriftung")}
-          ${rng("button_height", "Höhe der Taster", 36, 110, 2, "px")}
+          ${rng("button_height", "Höhe der Taster", 24, 200, 2, "px")}
           ${sel("button_layout", "Anordnung der Taster", [["auto", "automatisch (bei schmalem Rollo übereinander)"], ["side", "immer nebeneinander"], ["stacked", "immer übereinander"]])}`)}
 
         ${sec(3, "Feste Positionen (zweite Tastenreihe)", `
@@ -515,7 +540,8 @@ class LogoRolloCardEditor extends HTMLElement {
           ${chk("preset_unit", "%-Zeichen auf den Tasten anzeigen")}
           ${txt("preset_values", "Werte in % (mit Komma trennen, bis zu 4 pro Reihe)")}
           <div class="hint">Standard: 25, 50, 75, 100. Die Werte folgen der Einstellung „Prozentzahl bedeutet“ unter Anzeige. Beispiel: 50 = halb offen bzw. halb zu.</div>
-          ${rng("preset_height", "Höhe dieser Tasten", 28, 90, 2, "px")}`, false)}
+          ${rng("preset_height", "Höhe dieser Tasten", 20, 150, 2, "px")}
+          <div class="hint">Die Schriftgröße dieser Tasten stellst du unter „Schriftgrößen“ ein.</div>`, false)}
 
         ${sec(4, "Anzeige (Prozent, Balken, Status)", `
           <div class="sub-h">Prozentzahl</div>
@@ -523,6 +549,7 @@ class LogoRolloCardEditor extends HTMLElement {
           ${sel("percent_shows", "Die Prozentzahl bedeutet", [["open", "wie weit offen (offen = 100 %)"], ["closed", "wie weit zu (zu = 100 %)"]])}
           <div class="sub-h">Balken</div>
           ${chk("show_bar", "Balken anzeigen")}
+          ${rng("bar_height", "Dicke des Balkens", 2, 40, 1, "px")}
           ${sel("bar_fills", "Der Balken zeigt", [["open", "wie weit offen (offen = voll)"], ["closed", "wie weit zu (zu = voll)"]])}
           <div class="sub-h">Zeile unter dem Namen</div>
           ${chk("show_state", "Statustext (fährt auf, offen ...)")}
@@ -530,11 +557,14 @@ class LogoRolloCardEditor extends HTMLElement {
 
         ${sec(5, "Schriftgrößen", `
           <div class="hint">100 % ist die Standardgröße. „Alle Schriften“ wirkt auf alles zusammen, die anderen Regler nur auf ihren Teil.</div>
-          ${rng("text_scale", "Alle Schriften gemeinsam", 60, 160, 5, "%")}
-          ${rng("name_size", "Name des Rollos", 60, 200, 5, "%")}
-          ${rng("percent_size", "Prozentzahl", 60, 200, 5, "%")}
-          ${rng("info_size", "Zeile unter dem Namen (Status, Zähler)", 60, 200, 5, "%")}
-          ${rng("button_size", "Beschriftung der Taster", 60, 200, 5, "%")}`, false)}
+          ${rng("text_scale", "Alle Schriften gemeinsam", 40, 250, 5, "%")}
+          ${rng("title_size", "Titel der Karte", 30, 300, 5, "%")}
+          ${rng("name_size", "Name des Rollos", 30, 300, 5, "%")}
+          ${rng("percent_size", "Prozentzahl", 30, 300, 5, "%")}
+          ${rng("state_size", "Statustext (fährt auf, offen ...)", 30, 300, 5, "%")}
+          ${rng("counter_size", "Zählerwert", 30, 300, 5, "%")}
+          ${rng("button_size", "Beschriftung Auf / Zu / Stopp", 30, 300, 5, "%")}
+          ${rng("preset_size", "Beschriftung der Prozent-Tasten", 30, 300, 5, "%")}`, false)}
 
         ${sec(6, "Farben", `
           <div class="hint">Ohne eigene Farbe übernimmt die Karte die Farben deines Home-Assistant-Designs.</div>

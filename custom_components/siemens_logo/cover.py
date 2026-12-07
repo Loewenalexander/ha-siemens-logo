@@ -51,6 +51,7 @@ STOP_SETTLE = 0.7  # Sekunden Pause zwischen "Stopp" und der Gegenrichtung
 WATCH_INTERVAL = 0.25  # Sekunden zwischen zwei Zähler-Abfragen bei einer Positionsfahrt
 MAX_MOVE_SECONDS = 120  # Sicherheitsgrenze für eine Positionsfahrt
 TOLERANCE = 2  # Prozent Genauigkeit
+DEBOUNCE = 0.25  # Sekunden: kurz warten, ob sofort ein neuerer Befehl kommt (der ersetzt dann den alten)
 DETECT_TIMEOUT = 3.0  # Sekunden, in denen nach einem Tastendruck die Fahrtrichtung gesucht wird
 
 
@@ -104,6 +105,10 @@ class LogoCover(LogoEntity, CoverEntity):
         self._last_pct: float | None = None
         self._task: asyncio.Task | None = None
         self._task_direction = 0
+        # Befehle laufen nacheinander (ein Taster darf nie von zwei Befehlen gleichzeitig gedrückt werden).
+        # Der neueste Befehl ersetzt alle älteren, die noch nicht begonnen haben.
+        self._lock = asyncio.Lock()
+        self._gen = 0
 
     # ------------------------------------------------------------------
     # Zustand
@@ -286,57 +291,80 @@ class LogoCover(LogoEntity, CoverEntity):
         self.async_write_ha_state()
 
     def _cancel_task(self) -> None:
+        """Laufende Positionsfahrt abbrechen. Das Rollo fährt dabei weiter: Richtung merken."""
         if self._task is not None:
+            self._direction = self._task_direction
             self._task.cancel()
             self._task = None
         self._task_direction = 0
+
+    async def _run_command(self, action) -> None:
+        """Befehl ausführen: neuere Befehle ersetzen ältere, nie zwei Tastendrücke gleichzeitig."""
+        self._gen += 1
+        mine = self._gen
+        previous = self._task
+        self._cancel_task()  # Positionsfahrt sofort beenden, damit sie nicht noch "Stopp" drückt
+        await asyncio.sleep(DEBOUNCE)
+        if mine != self._gen:
+            return  # ein neuerer Befehl ist da und übernimmt
+        async with self._lock:
+            if mine != self._gen:
+                return
+            if previous is not None:
+                await asyncio.gather(previous, return_exceptions=True)
+            await action()
 
     # ------------------------------------------------------------------
     # Befehle von Home Assistant
     # ------------------------------------------------------------------
     async def async_open_cover(self, **kwargs: Any) -> None:
-        moving = self._moving_dir()
-        self._cancel_task()
-        await self._go(1, moving)
+        async def action() -> None:
+            await self._go(1, self._moving_dir())
+
+        await self._run_command(action)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        moving = self._moving_dir()
-        self._cancel_task()
-        await self._go(-1, moving)
+        async def action() -> None:
+            await self._go(-1, self._moving_dir())
+
+        await self._run_command(action)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
-        moving = self._moving_dir()
-        self._cancel_task()
-        await self._press_stop(moving)
-        self._direction = 0
-        self.async_write_ha_state()
+        async def action() -> None:
+            await self._press_stop(self._moving_dir())
+            self._direction = 0
+            self.async_write_ha_state()
+
+        await self._run_command(action)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         target = kwargs[ATTR_POSITION]
-        current = self.current_cover_position
-        if current is None:
-            raise HomeAssistantError("Zähler der LOGO! nicht lesbar")
-        moving = self._moving_dir()
-        self._cancel_task()
 
-        if abs(target - current) <= TOLERANCE:
-            if moving:
-                await self._press_stop(moving)
-                self._direction = 0
-                self.async_write_ha_state()
-            return
+        async def action() -> None:
+            current = self.current_cover_position
+            if current is None:
+                raise HomeAssistantError("Zähler der LOGO! nicht lesbar")
+            moving = self._moving_dir()
+            if abs(target - current) <= TOLERANCE:
+                if moving:
+                    await self._press_stop(moving)
+                    self._direction = 0
+                    self.async_write_ha_state()
+                return
 
-        direction = 1 if target > current else -1
-        await self._go(direction, moving)
-        if target >= 100 or target <= 0:
-            return  # bis zum Anschlag stoppt die LOGO! selbst
+            direction = 1 if target > current else -1
+            await self._go(direction, moving)
+            if target >= 100 or target <= 0:
+                return  # bis zum Anschlag stoppt die LOGO! selbst
 
-        self._task_direction = direction
-        self._task = self.coordinator.config_entry.async_create_background_task(
-            self.hass,
-            self._watch(target, direction),
-            f"{DOMAIN}_cover_{self._conf[CONF_ID]}",
-        )
+            self._task_direction = direction
+            self._task = self.coordinator.config_entry.async_create_background_task(
+                self.hass,
+                self._watch(target, direction),
+                f"{DOMAIN}_cover_{self._conf[CONF_ID]}",
+            )
+
+        await self._run_command(action)
 
     async def _read_fresh(self) -> dict[str, int] | None:
         """Zähler (und Fahrt-Ausgänge) direkt lesen, schneller als der normale Abfragetakt."""
@@ -371,8 +399,11 @@ class LogoCover(LogoEntity, CoverEntity):
                     direction < 0 and pct <= target + TOLERANCE
                 ):
                     break
-            await self._press_stop(direction)
-            self._last_dir = direction
+            async with self._lock:
+                if self._task is not asyncio.current_task():
+                    return  # inzwischen durch einen neueren Befehl ersetzt
+                await self._press_stop(direction)
+                self._last_dir = direction
         except asyncio.CancelledError:
             raise
         except Exception as err:  # noqa: BLE001
@@ -385,5 +416,6 @@ class LogoCover(LogoEntity, CoverEntity):
                 self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:
+        self._gen += 1  # wartende Befehle verwerfen
         self._cancel_task()
         await super().async_will_remove_from_hass()
