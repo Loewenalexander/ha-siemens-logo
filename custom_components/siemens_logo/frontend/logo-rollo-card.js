@@ -42,7 +42,7 @@
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.7.0";
+const LOGO_ROLLO_CARD_VERSION = "1.7.1";
 
 const DEFAULTS = {
   title: "Rollos",

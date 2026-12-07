@@ -3,12 +3,12 @@
   "name": "Siemens LOGO!",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://github.com/DEIN-GITHUB-NAME/ha-siemens-logo",
+  "documentation": "https://github.com/Loewenalexander/ha-siemens-logo",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/DEIN-GITHUB-NAME/ha-siemens-logo/issues",
+  "issue_tracker": "https://github.com/Loewenalexander/ha-siemens-logo/issues",
   "after_dependencies": ["http", "frontend"],
   "requirements": ["python-snap7>=3.7.0"],
-  "version": "1.7.0"
+  "version": "1.7.1"
 
 }

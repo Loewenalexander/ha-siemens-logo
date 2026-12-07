@@ -182,7 +182,12 @@ class LogoCover(LogoEntity, CoverEntity):
         self._direction = direction
         if direction:
             self._last_dir = direction
+        self._sync_fast()
         super()._handle_coordinator_update()
+
+    def _sync_fast(self) -> None:
+        """Fährt dieses Rollo, wird schneller abgefragt."""
+        self.coordinator.set_moving(self._attr_unique_id, self._direction != 0 or self._task is not None)
 
     # ------------------------------------------------------------------
     # Tastendrücke
@@ -222,6 +227,7 @@ class LogoCover(LogoEntity, CoverEntity):
             await self._pulse_bit(self._up)
             self._direction = direction
             self._last_dir = direction
+            self._sync_fast()
             self.async_write_ha_state()
             return
 
@@ -254,6 +260,7 @@ class LogoCover(LogoEntity, CoverEntity):
             await self._pulse_bit(self._up)
         self._direction = direction
         self._last_dir = direction
+        self._sync_fast()
         self.async_write_ha_state()
 
     async def _detect_direction(self, before: float | None, timeout: float = DETECT_TIMEOUT) -> int:
@@ -288,6 +295,7 @@ class LogoCover(LogoEntity, CoverEntity):
             await asyncio.sleep(STOP_SETTLE)
         await self._pulse_bit(self._up if direction > 0 else self._down)
         self._direction = direction
+        self._sync_fast()
         self.async_write_ha_state()
 
     def _cancel_task(self) -> None:
@@ -333,6 +341,7 @@ class LogoCover(LogoEntity, CoverEntity):
         async def action() -> None:
             await self._press_stop(self._moving_dir())
             self._direction = 0
+            self._sync_fast()
             self.async_write_ha_state()
 
         await self._run_command(action)
@@ -349,6 +358,7 @@ class LogoCover(LogoEntity, CoverEntity):
                 if moving:
                     await self._press_stop(moving)
                     self._direction = 0
+                    self._sync_fast()
                     self.async_write_ha_state()
                 return
 
@@ -366,19 +376,9 @@ class LogoCover(LogoEntity, CoverEntity):
 
         await self._run_command(action)
 
-    async def _read_fresh(self) -> dict[str, int] | None:
-        """Zähler (und Fahrt-Ausgänge) direkt lesen, schneller als der normale Abfragetakt."""
-        addresses = [self._address] + [a for a in (self._up_out, self._down_out) if a is not None]
-        try:
-            data = await self.hass.async_add_executor_job(
-                self.coordinator.connection.read_many, addresses
-            )
-        except LogoConnectionError as err:
-            _LOGGER.debug("Zähler nicht lesbar: %s", err)
-            return None
-        if self.coordinator.data is not None:
-            self.coordinator.async_set_updated_data({**self.coordinator.data, **data})
-        return data
+    async def _read_fresh(self) -> dict[str, int | None] | None:
+        """Aktuelle Werte direkt lesen, schneller als der normale Abfragetakt (gemeinsam für alle Rollos)."""
+        return await self.coordinator.async_read_fresh()
 
     async def _read_counter(self) -> int | None:
         data = await self._read_fresh()
@@ -413,9 +413,11 @@ class LogoCover(LogoEntity, CoverEntity):
                 self._task = None
                 self._task_direction = 0
                 self._direction = 0
+                self._sync_fast()
                 self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:
         self._gen += 1  # wartende Befehle verwerfen
         self._cancel_task()
+        self.coordinator.set_moving(self._attr_unique_id, False)
         await super().async_will_remove_from_hass()

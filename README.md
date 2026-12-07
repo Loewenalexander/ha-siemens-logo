@@ -45,33 +45,23 @@ Das passiert in **LOGO!Soft Comfort** auf dem PC, nicht in Home Assistant.
 
 ---
 
-## Schritt 2 – Dateien auf GitHub bereitstellen (für HACS)
-
-HACS installiert nur aus einem **GitHub-Repository**. Das machst du am besten am PC (im Browser per Drag & Drop):
-
-1. Bei [github.com](https://github.com) anmelden (kostenloses Konto).
-2. *New repository* → Name z. B. `ha-siemens-logo` → **Public** → *Create repository*.
-3. *Add file → Upload files* → den **Inhalt dieses Ordners** hineinziehen
-   (Ordner `custom_components`, Datei `hacs.json`, `README.md` …) → *Commit changes*.
-4. *Optional:* in `custom_components/siemens_logo/manifest.json` die beiden Adressen `DEIN-GITHUB-NAME` durch deinen
-   GitHub-Namen ersetzen (nur für die Links in Home Assistant).
-
-> Wenn du HACS nicht nutzen willst: Den Ordner `custom_components/siemens_logo` direkt nach
-> `/config/custom_components/` kopieren und Home Assistant neu starten. Der Rest der Anleitung bleibt gleich.
-
-## Schritt 3 – Installieren (Marketplace, früher HACS)
+## Schritt 2 – Installieren (Marketplace)
 
 Seit Home Assistant 2026.11 ist HACS als **Marketplace** fest eingebaut (*Einstellungen → Marketplace*).
-Ältere Home-Assistant-Versionen nutzen weiterhin HACS mit *⋮ → Benutzerdefinierte Repositories*.
+Ältere Home-Assistant-Versionen nutzen weiterhin HACS mit *⋮ → Benutzerdefinierte Repositories* (Typ **Integration**).
 
-1. Home Assistant öffnen (Browser oder Android-App) → **Einstellungen → Marketplace**.
+1. Home Assistant öffnen (Browser oder App) → **Einstellungen → Marketplace**.
 2. Beim ersten Mal den Risikohinweis bestätigen.
-3. **Add from link** wählen und die GitHub-Adresse des Repositorys einfügen
-   (`https://github.com/DEIN-GITHUB-NAME/ha-siemens-logo`).
+3. **Add from link** wählen und diese Adresse einfügen: `https://github.com/Loewenalexander/ha-siemens-logo`
 4. „Siemens LOGO!“ installieren. Falls Home Assistant einen Neustart verlangt: *Einstellungen → System → Neu starten*.
    Beim ersten Start wird die Bibliothek `python-snap7` automatisch nachinstalliert – das kann eine Minute dauern.
 
-## Schritt 4 – Verbindung einrichten
+Du brauchst dafür **kein GitHub-Konto** und musst keine Dateien hochladen.
+
+> **Ohne Marketplace:** Auf der GitHub-Seite *Code → Download ZIP*, entpacken und den Ordner `custom_components/siemens_logo`
+> nach `/config/custom_components/` kopieren. Danach Home Assistant neu starten.
+
+## Schritt 3 – Verbindung einrichten
 
 *Einstellungen → Geräte & Dienste → Integration hinzufügen → „Siemens LOGO!“*
 
@@ -90,7 +80,7 @@ Verbindung sofort getestet; schlägt sie fehl, bekommst du eine Fehlermeldung (s
 
 Später änderbar: Geräte & Dienste → Siemens LOGO! → ⋮ → **Neu konfigurieren**.
 
-## Schritt 5 – Werte anlegen
+## Schritt 4 – Werte anlegen
 
 *Geräte & Dienste → Siemens LOGO! → **Konfigurieren***. Es erscheint ein Menü:
 
@@ -125,6 +115,135 @@ Fest eingebaute Adressen (Quelle siehe unten):
 | AI1–AI8 | VW1032 | | AI1–AI8 | VW926 |
 | AQ1–AQ8 | VW1072 | | AQ1–AQ2 | VW944 |
 | AM1–AM64 | VW1118 | | AM1–AM16 | VW952 |
+
+## LOGO!-Programm zum Nachbauen: Rollos mit nur einem Taster
+
+Dieses Beispiel stammt aus einer laufenden Anlage (LOGO! 8, 0BA8): ein Raum mit 1 bis 3 Rollos, **ein** Taster, ein Motor je Fenster.
+Mit diesem Programm funktioniert die Integration am besten. Du kannst es Block für Block nachbauen.
+
+![Gesamtes Programm](docs/img/logo-gesamt.png)
+
+### Was das Programm kann
+
+* **Ein Taster für alles.** Jeder Tastendruck schaltet einen Schritt weiter: *Fahrt in eine Richtung → Stopp → Fahrt in die Gegenrichtung → Stopp → …*
+* **Zwei Taster in einem:** der echte Taster am Eingang der LOGO! **und** ein Netzwerkeingang, den Home Assistant „drückt“.
+* **Bis zu 3 Rollos im Raum** laufen gemeinsam (je Fenster ein Auf- und ein Zu-Ausgang, parallel geschaltet).
+* **Zeitbegrenzung:** Nach der eingestellten Zeit (im Beispiel 20 s) stoppt die LOGO! das Rollo selbst.
+* **Positionszähler:** Ein Zähler zählt mit, solange das Rollo fährt. Beim Hochfahren wird er automatisch auf 0 gesetzt (Kalibrierung).
+  Home Assistant liest den Zähler (`AM1`) und rechnet ihn in Prozent um.
+
+### Was du brauchst
+
+* LOGO! 8 (Version FS4, 0BA8) mit Relaisausgängen und LOGO!Soft Comfort auf dem PC
+* je Fenster ein Rollomotor mit **3 Adern: L auf, L zu, N** und **Endschaltern im Motor** (der Motor schaltet am oberen und unteren Anschlag selbst ab)
+* ein Taster am Eingang der LOGO! (im Beispiel `I9`)
+
+> **Sicherheit:** Arbeiten an 230 V nur durch eine Elektrofachkraft. Die Auf- und die Zu-Ader dürfen nie gleichzeitig Spannung bekommen.
+> In diesem Programm schaltet jeweils nur eine Gruppe (Auf **oder** Zu). Prüfe das nach dem Aufbau mit dem Test am Ende.
+
+### Anschluss
+
+| Was | Wohin |
+|---|---|
+| Taster | Eingang der LOGO! (im Beispiel `I9`) |
+| Ader „L auf“ der Rollomotoren | Ausgänge der Gruppe **Auf**: im Beispiel `Q5`, `Q8`, `Q9` (je Fenster einer) |
+| Ader „L zu“ der Rollomotoren | Ausgänge der Gruppe **Zu**: im Beispiel `Q6`, `Q7`, `Q12` (je Fenster einer) |
+| Ader „N“ | Neutralleiter, **nicht** über die LOGO! geschaltet |
+
+Hast du nur 1 oder 2 Fenster, lässt du die übrigen Ausgänge einfach weg. Die Ausgänge einer Gruppe hängen am selben Block.
+
+### Programm in 6 Schritten
+
+**Schritt 1 – Taster zusammenführen** (`B111`, ODER)
+Lege den Eingang `I9` (Taster) und einen **Netzwerkeingang** (im Beispiel `NI6` mit VM-Adresse `V10.0`) an.
+Beide gehen auf ein **ODER** (`B111`). Ein Druck am Taster **oder** der Impuls aus Home Assistant löst dasselbe aus.
+Die VM-Adresse des Netzwerkeingangs trägst du später in Home Assistant als Taster ein.
+
+**Schritt 2 – Sammel-ODER** (`B082`, ODER)
+`B082` bekommt den Ausgang von `B111` und zusätzlich den **Auto-Stopp** aus Schritt 5 (`B083`).
+Sein Ausgang ist der „Tastendruck“ für die Schrittfolge. Der Auto-Stopp wirkt also wie ein weiterer Tastendruck.
+
+**Schritt 3 – Schrittfolge: vier Auf-/Ab-Zähler und vier Merker**
+
+![Schrittfolge](docs/img/logo-schrittfolge.png)
+
+Es werden vier **Auf-/Ab-Zähler** gebraucht, jeder mit einem **Merker** am Ausgang. Alle haben Startwert 0 und **Remanenz aus**
+(nach einem Stromausfall beginnt die Folge neu).
+
+| Zähler | Zählt | Richtung (Dir) | Einschalten / Ausschalten | Merker |
+|---|---|---|---|---|
+| `B072` | jeden Impuls von `B082` | `B073` = UND aus Impuls von `B082` und `M22` | an bei 1, aus bei 3 | `M22` |
+| `B071` | jeden Impuls von `B082` | `B074` = UND aus Impuls von `B082` und `M32` | an bei 3, aus bei 4 | `M32` |
+| `B075` | jede Flanke von `M22` | `B076` = UND aus `M22` und `M23` | an bei 1, aus bei 3 | `M23` |
+| `B077` | jede Flanke von `M32` | `B078` = UND aus `M32` und `M24` | an bei 1, aus bei 3 | `M24` |
+
+So entsteht die Folge. Jeder Tastendruck schaltet einen Schritt weiter, nach vier Schritten beginnt sie von vorn:
+
+| Schritt | Gruppe **Auf** (`B079` = `M22` UND `M23`) | Gruppe **Zu** (`B080` = `M32` UND `M24`) |
+|---|---|---|
+| 1 | **an** | aus |
+| 2 | aus (Stopp) | aus |
+| 3 | aus | **an** |
+| 4 | aus (Stopp) | aus |
+
+Bei welchem Schritt die Folge nach dem Einschalten der LOGO! steht, hängt vom Zustand der Zähler ab. Wichtig ist nur die Reihenfolge:
+Fahrt in eine Richtung, Stopp, Fahrt in die Gegenrichtung, Stopp. Home Assistant erkennt die aktuelle Richtung selbst.
+
+**Schritt 4 – Ausgänge**
+
+![Ausgänge](docs/img/logo-ausgaenge.png)
+
+* `B079` (UND mit `M22` und `M23`) schaltet die Ausgänge der Gruppe **Auf**: `Q5`, `Q8`, `Q9`.
+* `B080` (UND mit `M32` und `M24`) schaltet die Ausgänge der Gruppe **Zu**: `Q6`, `Q7`, `Q12`.
+
+**Schritt 5 – Zeitbegrenzung** (`B084`, `B081`, `B083`)
+
+![Zeitbegrenzung](docs/img/logo-zeit.png)
+
+* `B081` (ODER) ist an, sobald **irgendein** Motorausgang an ist (Gruppe Auf oder Zu).
+* `B084` ist ein Zeitglied. Der Taster (`B111`) startet es, im Beispiel mit **20 s**.
+* `B083` (UND) verknüpft `B084` mit `B081`. Läuft nach Ablauf der Zeit noch ein Motor, gibt `B083` einen Impuls auf `B082` (Schritt 2).
+  Das wirkt wie ein weiterer Tastendruck: Das Rollo **stoppt**.
+* **Zeit messen:** Stoppe, wie lange dein Rollo für die längste Fahrt braucht, und trage die Zeit **etwas länger** ein.
+  Ist die Zeit **zu kurz**, schaltet die LOGO! das Rollo ab, **bevor** es am Anschlag ist. Der Motor schaltet am Anschlag über seinen Endschalter selbst ab.
+
+**Schritt 6 – Position zählen und Kalibrierung**
+
+![Positionszähler](docs/img/logo-zaehler.png)
+
+* Zwei **Taktgeber** (`B113` für Auf, `B115` für Zu) erzeugen Zählimpulse, **solange der jeweilige Ausgang an ist**
+  (`B113` wird vom Ausgang `Q8` freigegeben, `B115` von `Q6`). Im Beispiel sind beide gleich eingestellt (Zeiten `00:01 s` und `00:50 s`, abgelesen vom Plan). Passe sie so an, dass der Zähler für deine Fahrzeit sinnvoll hochzählt.
+* `B116` (ODER) führt beide Taktgeber zusammen auf den Eingang `Cnt` des **Auf-/Ab-Zählers** `B114`.
+* Die Richtung (`Dir`) kommt vom Taktgeber der Gruppe Auf (`B113`). Beim Hochfahren zählt der Zähler also in die andere Richtung als beim Herunterfahren.
+* **Kalibrierung:** `B117` ist eine Zeitfunktion (im Beispiel **20 s**), gestartet vom Ausgang `Q8` (Gruppe Auf).
+  Läuft das Rollo so lange nach oben, setzt `B117` den Zähler `B114` über `R` auf **0**.
+  So stimmt die Position immer wieder, auch wenn das Hochfahren etwas länger oder kürzer dauert als das Herunterfahren.
+* Ein **Analog-Multiplexer** (`B112`) gibt den Zählerstand von `B114` an den **Analogmerker `AM1`** aus.
+  `AM1` hat die VM-Adresse `VW1118`. Diese Adresse liest Home Assistant.
+
+### Verbindung zu Home Assistant
+
+Wie du das Rollo einrichtest, steht im Kapitel [Rollo einrichten](#rollo-einrichten-mit-positionsanzeige--schritt-für-schritt-für-einsteiger).
+Für dieses Beispielprogramm trägst du ein:
+
+| Feld in Home Assistant | Wert im Beispiel |
+|---|---|
+| Taster | die VM-Adresse deines Netzwerkeingangs, im Beispiel `V10.0` |
+| Ab-Taster | leer lassen (Einzeltaster-Modus) |
+| Zähler | `AM1` bzw. `VW1118` |
+| Ausgang Auf (Rückmeldung) | `Q8` (oder der Auf-Ausgang des jeweiligen Fensters) |
+| Ausgang Ab (Rückmeldung) | `Q6` (oder der Zu-Ausgang des jeweiligen Fensters) |
+| Zählerwert „ganz zu“ / „ganz auf“ | Werte, die du am Anschlag **abliest** (siehe „Werte des Zählers herausfinden“) |
+
+### Funktionstest nach dem Aufbau
+
+1. LOGO! in **RUN**. Taster drücken: Das Rollo fährt in eine Richtung. Nochmal drücken: Es stoppt.
+2. Nochmal: Es fährt in die **Gegenrichtung**. Nochmal: Es stoppt.
+3. Fahre das Rollo ganz nach oben. Der Zähler (`AM1`) muss danach **0** zeigen (Kalibrierung).
+4. Fahre es ganz nach unten und lies den Zählerwert ab. Das ist dein Wert für „ganz zu“.
+5. Prüfe, dass **nie** Auf- und Zu-Ausgang gleichzeitig an sind.
+
+---
 
 ## Rollo einrichten (mit Positionsanzeige) – Schritt für Schritt für Einsteiger
 
@@ -214,15 +333,11 @@ Zählt dein Zähler beim **Schließen hoch** statt runter, trägst du die Werte 
 
 ---
 
-## Neue Version einspielen (Update)
+## Update
 
-1. Neue ZIP-Datei entpacken.
-2. Auf GitHub dein Repository öffnen → **Add file → Upload files** → den **Inhalt** des entpackten Ordners hineinziehen →
-   **Commit changes**. Dateien mit gleichem Namen werden überschrieben.
-3. **Das Release entsteht automatisch**, sobald sich die Versionsnummer in `manifest.json` ändert (Datei `.github/workflows/release.yml`).
-   Unter *Actions* siehst du den Ablauf, unter *Releases* das Ergebnis.
-4. In Home Assistant im **Marketplace** die Integration „Siemens LOGO!“ aktualisieren, danach **Home Assistant neu starten**.
-   Deine eingerichteten Werte und Rollos bleiben erhalten.
+Gibt es eine neue Version, zeigt Home Assistant unter *Einstellungen → Updates* einen Hinweis (im Marketplace ggf. *⋮ → Neu laden*).
+**Aktualisieren** wählen und danach Home Assistant **neu starten**. Deine eingerichteten Werte und Rollos bleiben erhalten.
+Zeigt die Dashboard-Karte nach dem Update noch das alte Aussehen, leere den Cache des Browsers bzw. der App.
 
 ## Dashboard-Karte für Rollos (einstellbar)
 
@@ -379,3 +494,7 @@ logger:
 ## Schnell hintereinander gedrückte Tasten
 
 Drückst du Auf, Zu, eine Prozent-Taste oder Stopp schnell nacheinander, gilt **der zuletzt gedrückte Befehl**. Ältere Befehle, die noch nicht gestartet sind, verfallen, eine laufende Positionsfahrt wird beendet. Der Taster der LOGO! wird nie von zwei Befehlen gleichzeitig gedrückt. Zwischen zwei Befehlen liegt eine kurze Wartezeit von etwa einer Viertelsekunde.
+
+## Anzeige in Echtzeit
+
+Fährt mindestens ein Rollo, fragt die Integration die LOGO! automatisch jede Sekunde ab (sonst im eingestellten Takt, Standard 2 Sekunden). So laufen **alle** Rollos in der Anzeige live mit, auch wenn mehrere gleichzeitig fahren. Steht alles, geht es zurück zum normalen Takt.

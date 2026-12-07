@@ -17,9 +17,10 @@ TOP = 150
 class FakeSingle(threading.Thread):
     """Ein Taster (V10.1). Jeder Druck: laufend -> Stopp, stehend -> Start in `next_dir`."""
 
-    def __init__(self, memory, pos=0.0, next_dir=1, speed=50.0):
+    def __init__(self, memory, pos=0.0, next_dir=1, speed=50.0, btn=(10, 1), cnt=1118, q=(1064, 0)):
         super().__init__(daemon=True)
         self.m, self.pos, self.next_dir, self.speed = memory, float(pos), next_dir, speed
+        self.btn, self.cnt, self.q = btn, cnt, q
         self.state = 0
         self.presses = 0
         self.prev = 0
@@ -30,7 +31,7 @@ class FakeSingle(threading.Thread):
         while not self._halt.is_set():
             now = time.monotonic()
             dt, last = now - last, now
-            btn = (self.m[10] >> 1) & 1
+            btn = (self.m[self.btn[0]] >> self.btn[1]) & 1
             if btn and not self.prev:
                 self.presses += 1
                 if self.state:
@@ -42,10 +43,11 @@ class FakeSingle(threading.Thread):
                 self.pos = max(0.0, min(float(TOP), self.pos + self.state * self.speed * dt))
                 if self.pos <= 0 or self.pos >= TOP:
                     self.next_dir, self.state = -self.state, 0
-            self.m[1118:1120] = int(self.pos).to_bytes(2, "big")
-            q = self.m[1064] & ~0b11
-            q |= (1 if self.state == 1 else 0) | (2 if self.state == -1 else 0)
-            self.m[1064] = q
+            self.m[self.cnt:self.cnt + 2] = int(self.pos).to_bytes(2, "big")
+            qb, qbit = self.q
+            v = self.m[qb] & ~(0b11 << qbit)
+            v |= ((1 if self.state == 1 else 0) | (2 if self.state == -1 else 0)) << qbit
+            self.m[qb] = v
             time.sleep(0.01)
 
     def halt(self):
