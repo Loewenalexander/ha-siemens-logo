@@ -42,7 +42,7 @@
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.7.2";
+const LOGO_ROLLO_CARD_VERSION = "1.7.3";
 
 // Text nur ändern, wenn er sich wirklich geändert hat (jede DOM-Änderung kostet Layout-Arbeit)
 const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
@@ -223,7 +223,7 @@ class LogoRolloCard extends HTMLElement {
         /* Ein Rollo. Alle Schriftgrößen hängen an --s (Gesamtskala) und je einem eigenen Faktor. */
         .room { container-type: inline-size; color: var(--primary-text-color, #212121); font-size: calc(16px * var(--s, 1));
                 border: 1px solid var(--divider-color, #ddd); border-radius: 14px; padding: 10px 12px 12px;
-                background: var(--lr-room-bg, var(--card-background-color, #fff)); min-width: 0; }
+                background: var(--lr-room-bg, transparent); min-width: 0; }
         .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
         .name { font-size: calc(1.05em * var(--f-name, 1)); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
         .pct { font-size: calc(1.3em * var(--f-pct, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
