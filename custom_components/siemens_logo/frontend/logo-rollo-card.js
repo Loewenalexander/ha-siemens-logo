@@ -42,7 +42,13 @@
  *   # Farben (sonst die des HA-Designs)
  *   bar_color / bar_background / button_color / button_active_color / button_text_color / room_background
  */
-const LOGO_ROLLO_CARD_VERSION = "1.7.1";
+const LOGO_ROLLO_CARD_VERSION = "1.7.2";
+
+// Text nur ändern, wenn er sich wirklich geändert hat (jede DOM-Änderung kostet Layout-Arbeit)
+const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const setClass = (node, name, on) => { if (node.classList.contains(name) !== on) node.classList.toggle(name, on); };
+const setDisabled = (node, on) => { if (node.disabled !== on) node.disabled = on; };
+const setWidth = (node, w) => { if (node.style.width !== w) node.style.width = w; };
 
 const DEFAULTS = {
   title: "Rollos",
@@ -150,12 +156,36 @@ class LogoRolloCard extends HTMLElement {
   }
 
   set hass(hass) {
+    const old = this._hass;
     this._hass = hass;
+    // HA liefert bei jeder Änderung IRGENDEINER Entität ein neues „hass“ (mehrmals pro Sekunde).
+    // Die Karte zeichnet nur, wenn sich eines ihrer Rollos oder die Namen geändert haben.
+    if (old && this._built && !this._hasChanged(old, hass)) return;
     this._update();
   }
 
+  _hasChanged(old, hass) {
+    if (!this._ids) return true;
+    if (old.entities !== hass.entities || old.devices !== hass.devices) return true;
+    const auto = !(this._config.entities && this._config.entities.length);
+    if (auto && Object.keys(old.states).length !== Object.keys(hass.states).length) return true;
+    for (const id of this._ids) if (old.states[id] !== hass.states[id]) return true;
+    return false;
+  }
+
+  // Höhe in Einheiten zu 50 px (so rechnet HA). Nur eine Schätzung, damit die Spalten gut verteilt werden.
   getCardSize() {
-    return 1 + (this._ids ? this._ids.length * 2 : 3);
+    const c = this._config || DEFAULTS;
+    const n = this._ids ? this._ids.length : 3;
+    const btn = Number(c.button_height) || 52;
+    let room = 98 + btn;
+    if (c.button_layout === "stacked") room += btn + 10;
+    if (c.show_presets) room += 10 + (Number(c.preset_height) || 40);
+    if (c.show_bar === false) room -= (Number(c.bar_height) || 12) + 18;
+    if (c.percent_position === "below") room += 20;
+    const cols = Number(c.columns) || Math.max(1, Math.floor(((this.offsetWidth || 360) - 24 + 12) / 272));
+    const rows = Math.ceil(Math.max(n, 1) / cols);
+    return Math.ceil((44 + rows * (room + 12) + 16) / 50);
   }
 
   static getStubConfig() {
@@ -184,6 +214,7 @@ class LogoRolloCard extends HTMLElement {
     const cols = Number(c.columns) || 0;
     root.innerHTML = `
       <style>
+        :host { display: block; }
         ha-card { padding: 12px 12px 4px; color: var(--primary-text-color, #212121); }
         .title { font-size: 1.2em; /* Größe über title_size */ font-weight: 500; padding: 2px 4px 10px; }
         .grid { display: grid; gap: 12px; padding-bottom: 8px;
@@ -369,29 +400,31 @@ class LogoRolloCard extends HTMLElement {
   }
 
   _setBtn(btn, icon, label) {
-    btn.querySelector(".ic").textContent = this._config.show_icons && icon ? icon + " " : "";
-    btn.querySelector(".lbl").textContent = label;
+    setText(btn.querySelector(".ic"), this._config.show_icons && icon ? icon + " " : "");
+    setText(btn.querySelector(".lbl"), label);
   }
 
   _updateRow(id, row) {
     const c = this._config;
     const state = this._hass.states[id];
-    row.name.textContent = logoName(this._hass, id, this._names.get(id));
+    setText(row.name, logoName(this._hass, id, this._names.get(id)));
     const unavailable = !state || state.state === "unavailable" || state.state === "unknown";
-    row.el.classList.toggle("unavail", unavailable);
-    for (const p of row.presets) p.btn.disabled = unavailable;
+    setClass(row.el, "unavail", unavailable);
+    for (const p of row.presets) setDisabled(p.btn, unavailable);
     if (unavailable) {
-      row.pct.textContent = "–";
-      row.state.textContent = "nicht verfügbar";
-      row.counter.textContent = "";
-      row.fill.style.width = "0";
-      row.bar.classList.remove("moving");
-      row.up.disabled = row.down.disabled = true;
+      setText(row.pct, "–");
+      setText(row.state, "nicht verfügbar");
+      setText(row.counter, "");
+      setWidth(row.fill, "0px");
+      setClass(row.bar, "moving", false);
+      setDisabled(row.up, true);
+      setDisabled(row.down, true);
       this._setBtn(row.up, "▲", c.label_up);
       this._setBtn(row.down, "▼", c.label_down);
       return;
     }
-    row.up.disabled = row.down.disabled = false;
+    setDisabled(row.up, false);
+    setDisabled(row.down, false);
 
     const a = state.attributes;
     const pos = typeof a.current_position === "number" ? a.current_position : null;
@@ -400,10 +433,10 @@ class LogoRolloCard extends HTMLElement {
 
     const clamped = pos === null ? 0 : Math.max(0, Math.min(100, pos));
     const shown = c.percent_shows === "closed" ? 100 - clamped : clamped;
-    row.pct.textContent = pos === null ? "–" : `${Math.round(shown)} %`;
+    setText(row.pct, pos === null ? "–" : `${Math.round(shown)} %`);
     const fill = c.bar_fills === "closed" ? 100 - clamped : clamped;
-    row.fill.style.width = pos === null ? "0" : `${fill}%`;
-    row.bar.classList.toggle("moving", opening || closing);
+    setWidth(row.fill, pos === null ? "0px" : `${fill}%`);
+    setClass(row.bar, "moving", opening || closing);
 
     let text;
     if (opening) text = "▲ fährt auf";
@@ -412,22 +445,22 @@ class LogoRolloCard extends HTMLElement {
     else if (pos <= 0) text = "zu";
     else if (pos >= 100) text = "offen";
     else text = "teilweise offen";
-    row.state.textContent = c.show_state ? text : "";
+    setText(row.state, c.show_state ? text : "");
 
     let counter = "";
     if (c.show_counter && a.zaehlerwert !== undefined && a.zaehlerwert !== null) {
       const arrow = a.zaehler_trend === "steigt" ? " ↑" : a.zaehler_trend === "fällt" ? " ↓" : "";
       counter = `Zähler ${a.zaehlerwert}${arrow}`;
     }
-    row.counter.textContent = counter;
+    setText(row.counter, counter);
 
-    row.up.classList.toggle("active", opening);
-    row.down.classList.toggle("active", closing);
+    setClass(row.up, "active", opening);
+    setClass(row.down, "active", closing);
     this._setBtn(row.up, opening ? "■" : "▲", opening ? c.label_stop : c.label_up);
     this._setBtn(row.down, closing ? "■" : "▼", closing ? c.label_stop : c.label_down);
 
     for (const p of row.presets) {
-      p.btn.classList.toggle("active", !opening && !closing && pos !== null && Math.abs(pos - p.target) <= TOLERANCE);
+      setClass(p.btn, "active", !opening && !closing && pos !== null && Math.abs(pos - p.target) <= TOLERANCE);
     }
   }
 }
